@@ -100,8 +100,12 @@ fun RingOverlay(onDismiss: () -> Unit) {
                     }
                     chase?.cancel()
 
-                    uiScope.launch { scale.animateTo(1f, spring(stiffness = Spring.StiffnessMedium)) }
-                    center.animateTo(home, spring(stiffness = Spring.StiffnessLow))
+                    // Every animateTo inside awaitEachGesture must be launched on uiScope;
+                    // the pointer scope cannot invoke them directly.
+                    uiScope.launch {
+                        scale.animateTo(1f, spring(stiffness = Spring.StiffnessMedium))
+                        center.animateTo(home, spring(stiffness = Spring.StiffnessLow))
+                    }
                 }
             },
     ) {
