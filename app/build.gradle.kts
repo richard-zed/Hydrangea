@@ -42,6 +42,7 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.savedstate)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

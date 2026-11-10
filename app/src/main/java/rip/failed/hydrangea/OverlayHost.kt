@@ -1,17 +1,20 @@
 package rip.failed.hydrangea
 
-import android.widget.FrameLayout
 import android.content.Context
+import android.widget.FrameLayout
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 
 /**
  * A WindowManager-attached view tree has no Activity, so Compose finds no
- * ViewTreeLifecycleOwner and throws during composition. This container supplies one.
+ * ViewTreeLifecycleOwner and throws on first composition. Implementing the interface is
+ * not enough — the view-tree tags must be seeded, which is what findViewTree*Owner reads.
  */
 class OverlayHost(context: Context) : FrameLayout(context), LifecycleOwner, SavedStateRegistryOwner {
 
@@ -24,6 +27,8 @@ class OverlayHost(context: Context) : FrameLayout(context), LifecycleOwner, Save
 
     init {
         savedStateController.performRestore(null)
+        setViewTreeLifecycleOwner(this)
+        setViewTreeSavedStateRegistryOwner(this)
         lifecycleRegistry.currentState = Lifecycle.State.RESUMED
     }
 

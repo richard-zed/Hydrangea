@@ -46,9 +46,15 @@ class RingOverlayService : Service() {
         if (!android.provider.Settings.canDrawOverlays(this)) return
 
         val view = ComposeView(this).apply {
+            setBackgroundColor(android.graphics.Color.TRANSPARENT)
             setContent { RingOverlay(isDark = isNightMode(), onDismiss = ::hideFromOverlay) }
         }
-        val container = OverlayHost(this).apply { addView(view) }
+        val container = OverlayHost(this).apply {
+            // Defensive: the theme carries a windowBackground that shows for one frame
+            // before Compose draws, which reads as a white flash.
+            setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            addView(view)
+        }
         root = container
         composeView = view
 
