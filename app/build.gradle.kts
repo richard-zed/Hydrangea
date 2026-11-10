@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "com.richard.hydrangea"
+    namespace = "rip.failed.hydrangea"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.richard.hydrangea"
+        applicationId = "rip.failed.hydrangea"
         minSdk = 24
         targetSdk = 37
         versionCode = 1
@@ -23,8 +23,8 @@ android {
     }
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
     }
 
     buildFeatures {
@@ -34,7 +34,7 @@ android {
 
 kotlin {
     compilerOptions {
-        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
     }
 }
 

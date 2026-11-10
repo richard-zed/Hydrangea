@@ -44,7 +44,9 @@ fun RingOverlay(onDismiss: () -> Unit) {
 
     val center = remember { Animatable(Offset.Unspecified, Offset.VectorConverter) }
     val scale = remember { Animatable(1f) }
-    val scope = rememberCoroutineScope()
+    // Held in a local: AwaitPointerEventScope has no CoroutineScope receiver, so `launch`
+    // does not resolve inside pointerInput.
+    val uiScope = rememberCoroutineScope()
 
     Canvas(
         modifier = Modifier
@@ -68,7 +70,7 @@ fun RingOverlay(onDismiss: () -> Unit) {
                         return@awaitEachGesture
                     }
 
-                    launch { scale.animateTo(1.3f, spring(stiffness = Spring.StiffnessMedium)) }
+                    uiScope.launch { scale.animateTo(1.3f, spring(stiffness = Spring.StiffnessMedium)) }
 
                     // The chase must be CANCELLED per move, never awaited — animateTo suspends
                     // for the spring's full duration, so awaiting it would stall the pointer loop
@@ -84,7 +86,7 @@ fun RingOverlay(onDismiss: () -> Unit) {
                         }
                         if (change.positionChange() != Offset.Zero) {
                             chase?.cancel()
-                            chase = launch {
+                            chase = uiScope.launch {
                                 center.animateTo(
                                     targetValue = change.position,
                                     animationSpec = spring(
@@ -98,7 +100,7 @@ fun RingOverlay(onDismiss: () -> Unit) {
                     }
                     chase?.cancel()
 
-                    launch { scale.animateTo(1f, spring(stiffness = Spring.StiffnessMedium)) }
+                    uiScope.launch { scale.animateTo(1f, spring(stiffness = Spring.StiffnessMedium)) }
                     center.animateTo(home, spring(stiffness = Spring.StiffnessLow))
                 }
             },

@@ -27,7 +27,7 @@ class RingOverlayService : Service() {
     override fun onCreate() {
         super.onCreate()
         windowManager = getSystemService(WindowManager::class.java)
-        startForeground(CHANNEL_ID, buildNotification())
+        startForeground(NOTIFICATION_ID, buildNotification())
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -111,6 +111,7 @@ class RingOverlayService : Service() {
 
     companion object {
         private const val CHANNEL_ID = "ring"
+        private const val NOTIFICATION_ID = 1
         private const val ACTION_SHOW = "com.richard.hydrangea.SHOW"
         private const val ACTION_HIDE = "com.richard.hydrangea.HIDE"
 
