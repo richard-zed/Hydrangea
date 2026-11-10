@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Hydrangea</string>
+    <string name="overlay_permission_rationale">Hydrangea draws its ring over other apps. Grant "Display over other apps" to continue.</string>
+</resources>
