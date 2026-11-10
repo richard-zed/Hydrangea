@@ -5,7 +5,6 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,9 +30,8 @@ private val RingRadius = 48.dp
 private val RingStroke = 2.5.dp
 
 @Composable
-fun RingOverlay(onDismiss: () -> Unit) {
+fun RingOverlay(isDark: Boolean, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    val isDark = isSystemInDarkTheme()
     val scheme =
         if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     val ringColor = scheme.primary

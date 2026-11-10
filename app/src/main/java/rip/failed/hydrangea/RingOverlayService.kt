@@ -5,13 +5,13 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
+import android.content.res.Configuration
 import android.content.Intent
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.IBinder
 import android.view.Gravity
 import android.view.WindowManager
-import android.widget.FrameLayout
 import androidx.compose.ui.platform.ComposeView
 import androidx.core.content.ContextCompat
 
@@ -22,7 +22,8 @@ import androidx.core.content.ContextCompat
 class RingOverlayService : Service() {
 
     private lateinit var windowManager: WindowManager
-    private var root: FrameLayout? = null
+    private var root: OverlayHost? = null
+    private var composeView: ComposeView? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -45,10 +46,11 @@ class RingOverlayService : Service() {
         if (!android.provider.Settings.canDrawOverlays(this)) return
 
         val view = ComposeView(this).apply {
-            setContent { RingOverlay(onDismiss = ::hideFromOverlay) }
+            setContent { RingOverlay(isDark = isNightMode(), onDismiss = ::hideFromOverlay) }
         }
-        val container = FrameLayout(this).apply { addView(view) }
+        val container = OverlayHost(this).apply { addView(view) }
         root = container
+        composeView = view
 
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -73,7 +75,22 @@ class RingOverlayService : Service() {
     private fun detach() {
         root?.let {
             runCatching { windowManager.removeView(it) }
+            it.destroy()
             root = null
+        }
+        composeView = null
+    }
+
+    private fun isNightMode(): Boolean =
+        (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // A WindowManager view is not recreated on config change the way an Activity is, so
+        // recompose explicitly or the ring keeps the previous light/dark palette.
+        composeView?.let { view ->
+            view.setContent { RingOverlay(isDark = isNightMode(), onDismiss = ::hideFromOverlay) }
         }
     }
 
