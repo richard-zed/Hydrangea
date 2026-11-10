@@ -1,4 +1,4 @@
-package com.richard.hydrangea
+package rip.failed.hydrangea
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring

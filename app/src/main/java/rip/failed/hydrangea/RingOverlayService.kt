@@ -1,4 +1,4 @@
-package com.richard.hydrangea
+package rip.failed.hydrangea
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -112,8 +112,8 @@ class RingOverlayService : Service() {
     companion object {
         private const val CHANNEL_ID = "ring"
         private const val NOTIFICATION_ID = 1
-        private const val ACTION_SHOW = "com.richard.hydrangea.SHOW"
-        private const val ACTION_HIDE = "com.richard.hydrangea.HIDE"
+        private const val ACTION_SHOW = "rip.failed.hydrangea.SHOW"
+        private const val ACTION_HIDE = "rip.failed.hydrangea.HIDE"
 
         fun show(context: Context) = send(context, ACTION_SHOW)
         fun hide(context: Context) = send(context, ACTION_HIDE)

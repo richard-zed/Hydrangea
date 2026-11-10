@@ -1,4 +1,4 @@
-package com.richard.hydrangea
+package rip.failed.hydrangea
 
 import android.content.Intent
 import android.net.Uri
