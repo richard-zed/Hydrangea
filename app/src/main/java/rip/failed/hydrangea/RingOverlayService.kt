@@ -5,7 +5,6 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
-import android.content.res.Configuration
 import android.content.Intent
 import android.graphics.PixelFormat
 import android.os.Build
@@ -14,6 +13,11 @@ import android.view.Gravity
 import android.view.WindowManager
 import androidx.compose.ui.platform.ComposeView
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 /**
  * Hosts the single full-screen overlay window. The window is touchable across its
@@ -23,31 +27,87 @@ class RingOverlayService : Service() {
 
     private lateinit var windowManager: WindowManager
     private var root: OverlayHost? = null
-    private var composeView: ComposeView? = null
+    private var barView: HomeBarView? = null
+
+    private val warm = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onCreate() {
         super.onCreate()
         windowManager = getSystemService(WindowManager::class.java)
         startForeground(NOTIFICATION_ID, buildNotification())
+        // Warm the app list before anyone asks for it. Doing this on ring attach still
+        // meant the first summon paid the full decode cost with the drawer visible.
+        warm.launch { runCatching { loadLaunchableApps(applicationContext) } }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_SHOW -> if (root == null) attach()
+            ACTION_SHOW -> startBar()
+            ACTION_SUMMON -> {
+                startBar()
+                attach()
+            }
             ACTION_HIDE -> {
                 detach()
+                stopBar()
                 stopSelf()
             }
         }
         return START_NOT_STICKY
     }
 
+    private fun barParams(): WindowManager.LayoutParams {
+        // Thin strip hugging the bottom edge. Height is deliberately small: the grab area is
+        // the strip, and anything taller eats into keyboards and app content.
+        // 6dp: the thinnest strip that still registers reliably. The drawn pill inside
+        // is a hairline, so nothing visible fills this height.
+        val barHeight = (6 * resources.displayMetrics.density).toInt()
+        return WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            barHeight,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            // NOT_FOCUSABLE so it never steals keyboard focus. Not NOT_TOUCHABLE: it has to
+            // hear the tap, and that is the whole question this PoC answers.
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.BOTTOM or Gravity.START
+            // With BOTTOM gravity a POSITIVE y lifts the window; negative pushes it off
+            // screen. Lift by the strip's dead margin so the centred pill lands on the edge.
+            y = ((barHeight - (2.5f * resources.displayMetrics.density).toInt()) / 2)
+        }
+    }
+
+    private fun startBar() {
+        if (barView != null) return
+        val bar = HomeBarView(this) { attach() }
+        barView = bar
+        runCatching { windowManager.addView(bar, barParams()) }
+            .onFailure { android.util.Log.e(TAG, "bar addView failed", it) }
+    }
+
+    private fun stopBar() {
+        barView?.let { runCatching { windowManager.removeView(it) } }
+        barView = null
+    }
+
     private fun attach() {
+        // Without this, every assistant invocation stacks another full-screen window.
+        if (root != null) return
         if (!android.provider.Settings.canDrawOverlays(this)) return
 
+        android.util.Log.i(TAG, "attach: canDraw=${android.provider.Settings.canDrawOverlays(this)}")
         val view = ComposeView(this).apply {
             setBackgroundColor(android.graphics.Color.TRANSPARENT)
-            setContent { RingOverlay(isDark = isNightMode(), onDismiss = ::hideFromOverlay) }
+            setContent {
+                RingOverlay(
+                    onDismiss = ::hideFromOverlay,
+                    onSettings = ::openSettings,
+                    // Placeholder drawer lives inside the overlay for now.
+                    onDrawer = {},
+                )
+            }
         }
         val container = OverlayHost(this).apply {
             // Defensive: the theme carries a windowBackground that shows for one frame
@@ -56,7 +116,7 @@ class RingOverlayService : Service() {
             addView(view)
         }
         root = container
-        composeView = view
+        isShowing = true
 
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -75,38 +135,50 @@ class RingOverlayService : Service() {
             }
         }
 
-        windowManager.addView(container, params)
+        try {
+            windowManager.addView(container, params)
+            android.util.Log.i(TAG, "attach: addView ok")
+            container.post {
+                android.util.Log.i(TAG, "attach: size=${container.width}x${container.height} child=${container.childCount}")
+            }
+        } catch (t: Throwable) {
+            android.util.Log.e(TAG, "attach: addView failed", t)
+        }
     }
 
     private fun detach() {
-        root?.let {
-            runCatching { windowManager.removeView(it) }
-            it.destroy()
-            root = null
-        }
-        composeView = null
+        val view = root ?: return
+        root = null
+        isShowing = false
+        // removeViewImmediate detaches synchronously and the framework cancels the touch
+        // stream itself. Dispatching a synthetic ACTION_CANCEL by hand re-enters the
+        // recogniser that is still on the stack, which deadlocks the main thread.
+        runCatching { windowManager.removeViewImmediate(view) }
+            .onFailure { android.util.Log.e(TAG, "detach: removeView failed", it) }
+        runCatching { view.destroy() }
     }
 
-    private fun isNightMode(): Boolean =
-        (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-            Configuration.UI_MODE_NIGHT_YES
-
-    override fun onConfigurationChanged(newConfig: Configuration) {
-        super.onConfigurationChanged(newConfig)
-        // A WindowManager view is not recreated on config change the way an Activity is, so
-        // recompose explicitly or the ring keeps the previous light/dark palette.
-        composeView?.let { view ->
-            view.setContent { RingOverlay(isDark = isNightMode(), onDismiss = ::hideFromOverlay) }
-        }
+    /**
+     * Dismiss first, then open the app's own setup screen. A TYPE_APPLICATION_OVERLAY window
+     * keeps drawing on top otherwise, and the touchable scrim would swallow its taps.
+     */
+    private fun openSettings() {
+        detach()
+        val intent = android.content.Intent(this, MainActivity::class.java)
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { startActivity(intent) }
+            .onFailure { android.util.Log.e(TAG, "openSettings failed", it) }
     }
 
+    // Dismissing the ring must NOT kill the bar — the bar is the way back in.
     private fun hideFromOverlay() {
         detach()
-        stopSelf()
     }
 
     override fun onDestroy() {
+        warm.cancel()
         detach()
+        stopBar()
         super.onDestroy()
     }
 
@@ -133,12 +205,19 @@ class RingOverlayService : Service() {
     }
 
     companion object {
+        @Volatile
+        var isShowing: Boolean = false
+            private set
+
+        private const val TAG = "Hydrangea"
         private const val CHANNEL_ID = "ring"
         private const val NOTIFICATION_ID = 1
         private const val ACTION_SHOW = "rip.failed.hydrangea.SHOW"
         private const val ACTION_HIDE = "rip.failed.hydrangea.HIDE"
+        private const val ACTION_SUMMON = "rip.failed.hydrangea.SUMMON"
 
         fun show(context: Context) = send(context, ACTION_SHOW)
+        fun summonRing(context: Context) = send(context, ACTION_SUMMON)
         fun hide(context: Context) = send(context, ACTION_HIDE)
 
         private fun send(context: Context, action: String) {

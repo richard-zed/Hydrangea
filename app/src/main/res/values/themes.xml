@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Used only by the overlay window: transparent, no window background, so the
+         first frame cannot paint white before Compose draws. -->
+    <style name="Theme.Hydrangea.Overlay" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:colorBackgroundCacheHint">@null</item>
+        <item name="android:windowShowWallpaper">false</item>
+    </style>
+
+    <!-- Assistant hand-off: invisible, no window animation, nothing to flash. -->
+    <style name="Theme.Hydrangea.Assist" parent="@android:style/Theme.NoDisplay" />
+
+    <style name="Theme.Hydrangea" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@android:color/background_dark</item>
+    </style>
+</resources>
