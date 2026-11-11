@@ -19,6 +19,7 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.runtime.Composable
 import android.content.Intent
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,7 +27,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -39,8 +39,6 @@ import android.graphics.drawable.Drawable
 import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.Fill
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -130,15 +128,6 @@ fun RingOverlay(onDismiss: () -> Unit, onSettings: () -> Unit, onDrawer: () -> U
         delay(40)
         dockIntro.animateTo(1f, tween(520, easing = FastOutSlowInEasing))
     }
-    // Continuous rotation for the ring gradient. A Canvas only repaints when a read state
-    // changes, so this has to be an Animatable loop rather than a time-based angle.
-    val sweep = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            sweep.snapTo(0f)
-            sweep.animateTo(360f, tween(3000, easing = LinearEasing))
-        }
-    }
     // Prefetch the app list while the ring is up, so opening the drawer does not pay
     // for every icon decode in one visible spike.
     LaunchedEffect(Unit) {
@@ -151,6 +140,27 @@ fun RingOverlay(onDismiss: () -> Unit, onSettings: () -> Unit, onDrawer: () -> U
     // drawer target.
     var drawerOpen by remember { mutableStateOf(false) }
     val drawerSlide = remember { Animatable(0f) }
+
+    // Continuous rotation for the ring gradient. A Canvas only repaints when a read state
+    // changes, so this has to be an Animatable loop rather than a time-based angle.
+    // Cancelled while the ring is hidden: an infinite loop kept the whole canvas
+    // recomposing behind the drawer for a rotation nobody could see.
+    val sweep = remember { Animatable(0f) }
+    // derivedStateOf, not a plain read: ringIntro.value changes every frame of the intro,
+    // which would re-key the effect below on each one and restart the sweep.
+    val ringOnScreen by remember {
+        derivedStateOf { !drawerOpen && ringIntro.value > 0f }
+    }
+    LaunchedEffect(ringOnScreen) {
+        if (!ringOnScreen) return@LaunchedEffect
+        while (true) {
+            // Wrap via the angle, not the Animatable: sweeping to an ever-growing
+            // target lost precision and stalled. Reset while the value is a multiple
+            // of 360, which is the same angle as 0.
+            sweep.snapTo(sweep.value % 360f)
+            sweep.animateTo(sweep.value + 360f, tween(1500, easing = LinearEasing))
+        }
+    }
     // Launch choreography: a dock icon animates to screen centre, swells, then the ring
     // collapses into it and the app opens.
     var launchPkg by remember { mutableStateOf<String?>(null) }
@@ -263,8 +273,9 @@ fun RingOverlay(onDismiss: () -> Unit, onSettings: () -> Unit, onDrawer: () -> U
         launchBorder.snapTo(0f)
         launchBorderScale.snapTo(1f)
         // Let the system window animation take over before the overlay goes away.
+        // launchPkg stays set: clearing it here made dockShown true again while
+        // dockIntro was still high, so the dock flashed back for the exit fade.
         delay(120)
-        launchPkg = null
         playExit()
         onDismiss()
     }
@@ -733,7 +744,7 @@ fun RingOverlay(onDismiss: () -> Unit, onSettings: () -> Unit, onDrawer: () -> U
             }
             if (hot) {
                 // Hover ring around the DOCK slot, not the gesture circle.
-                val ba = Math.toRadians(-sweep.value.toDouble() * 1.4)
+                val ba = Math.toRadians(-sweep.value.toDouble() * 4.0)
                 val br = r * 1.6f
                 val bdx = (Math.cos(ba) * br).toFloat()
                 val bdy = (Math.sin(ba) * br).toFloat()
@@ -787,7 +798,7 @@ fun RingOverlay(onDismiss: () -> Unit, onSettings: () -> Unit, onDrawer: () -> U
             val bR = Dock.slotRadius(radiusPx) * launchBorderScale.value + 5.5.dp.toPx()
             val bw = launchBorder.value
             if (bw > 0f) {
-                val ba = Math.toRadians(-sweep.value.toDouble() * 1.4)
+                val ba = Math.toRadians(-sweep.value.toDouble() * 4.0)
                 val br = bR * 1.6f
                 val bdx = (Math.cos(ba) * br).toFloat()
                 val bdy = (Math.sin(ba) * br).toFloat()
@@ -825,7 +836,7 @@ fun RingOverlay(onDismiss: () -> Unit, onSettings: () -> Unit, onDrawer: () -> U
     // the slide render nothing and the sheet appears part-way up.
     if (drawerOpen) {
         AppDrawerPanel(
-            slide = drawerSlide.value,
+            slide = { drawerSlide.value },
             scheme = scheme,
             onHold = { pkg ->
                 heldPkg = pkg

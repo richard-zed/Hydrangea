@@ -42,7 +42,8 @@ class HomeBarView(context: Context, private val onSummon: () -> Unit) : View(con
                 downX = event.x
                 downY = event.y
                 fired = false
-                // Fires the moment the bar is touched, not on release.
+                // Haptic lands on touch so the bar feels live immediately; the summon
+                // itself waits for release, which is what distinguishes a tap from a swipe.
                 performHapticFeedback(
                     android.view.HapticFeedbackConstants.KEYBOARD_TAP,
                     android.view.HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING,

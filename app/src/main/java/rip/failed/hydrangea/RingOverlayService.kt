@@ -31,6 +31,32 @@ class RingOverlayService : Service() {
 
     private val warm = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    // The drawer's app list is cached process-wide, so an install or uninstall would stay
+    // invisible until the process died. Rebuild on any package change.
+    private val packageReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: Context?, intent: Intent?) {
+            invalidateApps()
+            warm.launch { runCatching { loadLaunchableApps(applicationContext) } }
+        }
+    }
+
+    private fun registerPackageReceiver() {
+        val filter = android.content.IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addAction(Intent.ACTION_PACKAGE_REPLACED)
+            addDataScheme("package")
+        }
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(packageReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                @Suppress("UnspecifiedRegisterReceiverFlag")
+                registerReceiver(packageReceiver, filter)
+            }
+        }.onFailure { android.util.Log.e(TAG, "package receiver failed", it) }
+    }
+
     override fun onCreate() {
         super.onCreate()
         windowManager = getSystemService(WindowManager::class.java)
@@ -38,6 +64,7 @@ class RingOverlayService : Service() {
         // Warm the app list before anyone asks for it. Doing this on ring attach still
         // meant the first summon paid the full decode cost with the drawer visible.
         warm.launch { runCatching { loadLaunchableApps(applicationContext) } }
+        registerPackageReceiver()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -176,6 +203,7 @@ class RingOverlayService : Service() {
     }
 
     override fun onDestroy() {
+        runCatching { unregisterReceiver(packageReceiver) }
         warm.cancel()
         detach()
         stopBar()

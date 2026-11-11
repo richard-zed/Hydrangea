@@ -23,6 +23,14 @@ private val cache = mutableStateOf<List<AppEntry>?>(null)
 
 fun cachedApps(): List<AppEntry>? = cache.value
 
+/**
+ * Drop the cache so the next [loadLaunchableApps] rebuilds it. Called when a package is
+ * installed, removed or replaced: without this the drawer stays stale until process death.
+ */
+fun invalidateApps() {
+    cache.value = null
+}
+
 fun loadLaunchableApps(context: Context): List<AppEntry> {
     cache.value?.let { return it }
 

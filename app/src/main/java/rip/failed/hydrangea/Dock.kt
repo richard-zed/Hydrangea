@@ -51,18 +51,40 @@ object Dock {
      */
     fun hit(p: Offset, anchor: Offset, ringRadius: Float): Int? {
         val r = slotRadius(ringRadius) * HIT_SCALE
-        return positions(anchor, ringRadius)
-            .indexOfFirst { (it - p).getDistance() <= r }
-            .takeIf { it >= 0 }
+        val rSq = r * r
+        // Same geometry as positions(), computed in place: this runs once per motion
+        // event, and building an 18-entry list each time was the hot allocation.
+        var index = 0
+        repeat(RING_COUNT) { ring ->
+            val d = ringRadius * (RING_INNER + ring * RING_STEP)
+            val base = if (ring % 2 == 0) 0.0 else PI / 6
+            repeat(6) { i ->
+                val a = -PI / 2 + base + i * 2 * PI / 6
+                val dx = anchor.x + cos(a).toFloat() * d - p.x
+                val dy = anchor.y + sin(a).toFloat() * d - p.y
+                if (dx * dx + dy * dy <= rSq) return index
+                index++
+            }
+        }
+        return null
     }
 
-    /** Persisted slot contents, keyed by slot index -> package name. */
+    /**
+     * Persisted slot contents, keyed by slot index -> package name. Entries whose package
+     * no longer resolves are dropped and the cleaned map is written back, so an
+     * uninstalled app does not leave a slot that draws a blank disc forever.
+     */
     fun load(ctx: Context): Map<Int, String> {
         val prefs = ctx.getSharedPreferences("dock", Context.MODE_PRIVATE)
-        return prefs.all.mapNotNull { (k, v) ->
+        val raw = prefs.all.mapNotNull { (k, v) ->
             val i = k.toIntOrNull()
-            if (i != null && v is String) i to v else null
+            if (i != null && i in 0 until SLOTS && v is String) i to v else null
         }.toMap()
+        val live = raw.filterValues { pkg ->
+            runCatching { ctx.packageManager.getApplicationInfo(pkg, 0) }.isSuccess
+        }
+        if (live.size != raw.size) save(ctx, live)
+        return live
     }
 
     fun save(ctx: Context, slots: Map<Int, String>) {

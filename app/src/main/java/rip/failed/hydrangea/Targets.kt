@@ -4,8 +4,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.IntSize
 
 /**
- * A destination the ring can be released onto. Targets live at fixed screen positions; the
- * ring hits one by overlap, not by direction.
+ * A destination the ring can be released onto. Targets live at fixed screen positions;
+ * the ring hits one by overlap between the ring's circle and the target's.
  */
 data class Target(
     val id: String,

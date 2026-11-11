@@ -4,7 +4,6 @@ import android.content.Intent
 import androidx.compose.foundation.Image
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.runtime.rememberCoroutineScope
@@ -41,8 +40,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.geometry.Offset
@@ -58,7 +55,10 @@ import kotlinx.coroutines.withContext
 
 @Composable
 fun AppDrawerPanel(
-    slide: Float,
+    // A lambda, not a Float: the slide drives one translationY inside graphicsLayer, but a
+    // value parameter made every animation frame recompose the whole grid and all its
+    // tiles. Reading it inside the layer block skips recomposition entirely.
+    slide: () -> Float,
     scheme: ColorScheme,
     onLaunched: () -> Unit,
     onClose: () -> Unit,
@@ -115,7 +115,10 @@ fun AppDrawerPanel(
         modifier = modifier
             .fillMaxSize()
             .onSizeChanged { containerH = it.height; containerW = it.width.toFloat() }
-            .onGloballyPositioned { panelWindowPos = it.positionInWindow() }
+            .onGloballyPositioned {
+                val next = it.positionInWindow()
+                if (next != panelWindowPos) panelWindowPos = next
+            }
             .pointerInput(sheetTop) {
                 detectTapGestures(
                     onTap = { pos -> if (pos.y < sheetTop) onClose() },
@@ -145,7 +148,7 @@ fun AppDrawerPanel(
         // Nothing is drawn until the container has been measured. On the first frame
         // containerH is 0, so fullH is 0 and the sheet used to pop in at full size the
         // instant onSizeChanged landed.
-        if (containerH > 0 && slide > 0f) Column(
+        if (containerH > 0) Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
@@ -153,7 +156,7 @@ fun AppDrawerPanel(
                 .graphicsLayer {
                     // Translate the whole sheet down off the bottom edge instead of
                     // scaling it: scaling crushed the icons. Nothing is re-measured.
-                    translationY = containerH * 0.8f * (1f - slide) + fullH * (1f - shrink)
+                    translationY = containerH * 0.8f * (1f - slide()) + fullH * (1f - shrink)
                 }
                 .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                 .background(scheme.surface),
@@ -218,7 +221,11 @@ fun AppDrawerPanel(
                                 if (isDragged) Modifier.alpha(0f) else Modifier
                             )
                             .onGloballyPositioned { c ->
-                                tilePos = c.positionInWindow() - panelWindowPos
+                                // Guarded: this fires on every layout pass, and writing the
+                                // same value still invalidates the tile each time. With a
+                                // full grid that was ~40 needless recompositions per pass.
+                                val next = c.positionInWindow() - panelWindowPos
+                                if (next != tilePos) tilePos = next
                             }
                             .pointerInput(app.packageName) {
                                 detectDragGesturesAfterLongPress(
