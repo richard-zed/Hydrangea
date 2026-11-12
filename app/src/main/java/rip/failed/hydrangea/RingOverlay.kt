@@ -175,12 +175,13 @@ fun RingOverlay(onDismiss: () -> Unit, onSettings: () -> Unit, onDrawer: () -> U
     }
     val launchPos = remember { Animatable(Offset.Unspecified, Offset.VectorConverter) }
     val launchScale = remember { Animatable(0f) }
+    // 1 -> 0 across the icon's grow phase: the ring shrinks into the swelling icon and
+    // is swallowed by it. Its own value, so the two are free to move oppositely.
+    val launchRingFade = remember { Animatable(0f) }
     // The hover border rides along with a launching icon: 0 = none, else the border's
     // alpha, so it can be faded independently of the icon's own scale.
     // Border alpha for a launching icon, plus its own size so it can shrink while the
     // icon grows. Starts at the hovered slot's size.
-    val launchBorder = remember { Animatable(0f) }
-    val launchBorderScale = remember { Animatable(1f) }
     val uiScope = rememberCoroutineScope()
 
     val gearPainter = painterResource(R.drawable.ic_gear)
@@ -232,6 +233,14 @@ fun RingOverlay(onDismiss: () -> Unit, onSettings: () -> Unit, onDrawer: () -> U
     // Slot -> centre -> swell -> hand off. Mirrors the drawer handoff in feel: the ring
     // collapses while the icon grows, then the icon itself shrinks away as the app opens.
     suspend fun launchFromDock(pkg: String) {
+        // Hold until the sweep is on a quarter turn: the gradient reads as upright at
+        // 90/270 and flat at 0/180, so starting mid-rotation makes the collapse look like
+        // it lurched. Nearest quarter is computed rather than polled, since the sweep
+        // advances at exactly 360deg per 1500ms -- at most a 250ms wait.
+        if (ringIntro.value > 0f) {
+            val off = ((sweep.value % 90f) + 90f) % 90f
+            delay((minOf(off, 90f - off) / 360f * 1500f).toLong())
+        }
         launchPkg = pkg
         // Hide the source slot's icon, otherwise it is drawn twice: once staying in the
         // slot and once as the travelling copy.
@@ -242,8 +251,7 @@ fun RingOverlay(onDismiss: () -> Unit, onSettings: () -> Unit, onDrawer: () -> U
         launchPos.snapTo(center.value)
         // Starts at the hovered slot's swollen size, not 1x.
         launchScale.snapTo(1.22f)
-        launchBorder.snapTo(1f)
-        launchBorderScale.snapTo(1.22f)
+        launchRingFade.snapTo(1f)
         coroutineScope {
             launch { center.animateTo(target, tween(340, easing = FastOutSlowInEasing)) }
             launch { launchPos.animateTo(target, tween(340, easing = FastOutSlowInEasing)) }
@@ -253,14 +261,12 @@ fun RingOverlay(onDismiss: () -> Unit, onSettings: () -> Unit, onDrawer: () -> U
         // grow/shrink is sequenced inside one coroutine and the border runs alongside.
         coroutineScope {
             launch {
-                launchBorderScale.animateTo(0.10f, tween(240, easing = FastOutSlowInEasing))
-                launchBorder.animateTo(0f, tween(220, easing = LinearOutSlowInEasing))
-            }
-            launch {
                 launchScale.animateTo(4f, tween(240, easing = FastOutSlowInEasing))
                 launchScale.animateTo(0f, tween(220, easing = FastOutSlowInEasing))
             }
             launch { scale.animateTo(0f, tween(220, easing = FastOutSlowInEasing)) }
+            // Ring collapses over the icon's grow, so the icon overtakes it.
+            launch { launchRingFade.animateTo(0f, tween(240, easing = FastOutSlowInEasing)) }
         }
         // Launch only once the shrink has actually played, then tear down. Firing
         // startActivity first and onDismiss() straight after cut the animation off.
@@ -269,15 +275,14 @@ fun RingOverlay(onDismiss: () -> Unit, onSettings: () -> Unit, onDrawer: () -> U
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             runCatching { context.startActivity(launch) }
         }
-        hiddenSlot = null
-        launchBorder.snapTo(0f)
-        launchBorderScale.snapTo(1f)
         // Let the system window animation take over before the overlay goes away.
         // launchPkg stays set: clearing it here made dockShown true again while
         // dockIntro was still high, so the dock flashed back for the exit fade.
         delay(120)
         playExit()
         onDismiss()
+        // Cleared last: the ring rides hiddenSlot to stay seated through the exit fade.
+        hiddenSlot = null
     }
 
     // Pick a dock icon up. The same held-icon plumbing the drawer uses, so release
@@ -666,32 +671,6 @@ fun RingOverlay(onDismiss: () -> Unit, onSettings: () -> Unit, onDrawer: () -> U
             if (landed == Offset.Unspecified && layoutSize != IntSize.Zero)
                 homeOf(layoutSize, verticalBiasPx)
             else landed
-        // Hoisted so it can be painted twice: under the dock normally, and again on top
-        // of it while hovering a slot.
-        fun drawRing() {
-            if (c == Offset.Unspecified || scale.value <= 0f || !ringVisible) return
-            // Rotate the gradient's start/end about the ring centre. Both offsets live in
-            // the same coordinate space as `c`, so the sweep tracks the ring as it moves.
-            val a = Math.toRadians(sweep.value.toDouble())
-            val reach = radiusPx * scale.value * 1.6f
-            val dx = (Math.cos(a) * reach).toFloat()
-            val dy = (Math.sin(a) * reach).toFloat()
-            drawCircle(
-                brush = Brush.linearGradient(
-                    *accentStops
-                        .mapIndexed { i, col -> (i / (accentStops.size - 1f)) to col }
-                        .toTypedArray(),
-                    start = Offset(c.x - dx, c.y - dy),
-                    end = Offset(c.x + dx, c.y + dy),
-                ),
-                radius = radiusPx * scale.value,
-                center = c,
-                // Stroke scales with the ring, else a full-width band survives at
-                // radius 0 and the circle never actually vanishes.
-                style = Stroke(width = strokePx * scale.value),
-                alpha = fade * ringIntro.value,
-            )
-        }
         // Dock slots. Drawn whenever the ring is on screen, so filled ones are always
         // visible. Arms only appear while something is being dragged, to keep the
         // resting overlay clean.
@@ -709,7 +688,63 @@ fun RingOverlay(onDismiss: () -> Unit, onSettings: () -> Unit, onDrawer: () -> U
         val slots = if (dockShown) Dock.positions(anchor, radiusPx) else emptyList()
         val slotAlpha = if (heldPkg != null) dockAlpha else dockAlpha * 0.55f
         val lock = dockLock.value
-        val hotIndex = if (dockShown) dockHot else null
+        // During a launch dockShown goes false (launchPkg != null), which nulled the hot
+        // slot and snapped the ring back to the wide band mid-collapse. Hold it on the
+        // launch slot instead, so it stays tight while scale takes it to zero.
+        val hotIndex = if (dockShown) dockHot else hiddenSlot
+        // The ring doubles as the hover ring: once seated on a slot it collapses onto
+        // that slot's icon instead of staying a wide band around the centre. Radius and
+        // stroke match the removed standalone border exactly.
+        fun drawRing() {
+            // During a launch the dock's own scale runs to 0, which killed the ring
+            // mid-flight. The launch drives the ring with launchRingFade instead.
+            val alive = if (launchPkg != null) launchRingFade.value > 0f else scale.value > 0f
+            if (c == Offset.Unspecified || !alive || !ringVisible) return
+            // Seated only once the lock ramps up, so the collapse eases in with the rest
+            // of the hover swell instead of snapping.
+            // During a launch the ring rides the travelling icon, not the fixed slot it
+            // came from -- seating it on the slot left it behind at the dock.
+            val hotPos =
+                if (launchPkg != null) launchPos.value.takeIf { it != Offset.Unspecified }
+                else if (hotIndex != null) slots.getOrNull(hotIndex)
+                else null
+            // A launch counts as seated whatever the lock reads: gating on lock let the
+            // ring snap back to the centre mid-collapse if the lock dipped.
+            val seatedPos = if (launchPkg != null || lock > 0f) hotPos else null
+            val rc = seatedPos ?: c
+            val rr =
+                // Fixed size, shrunk by launchRingFade: the icon grows past it and
+                // hides it. Scaling with launchScale kept the two apart the whole way.
+                if (launchPkg != null) (slotR * 1.22f + 7.5.dp.toPx()) * launchRingFade.value
+                // NOT scaled: hovering the dock animates scale to 1.4, which made the
+                // seated ring 1.4x too big. Only the launch path collapses the ring.
+                else if (seatedPos != null) slotR * (1f + 0.22f * lock) + 7.5.dp.toPx()
+                else radiusPx * scale.value
+            // Rotate the gradient's start/end about the centre. Both offsets live in the
+            // same coordinate space as the centre, so the sweep tracks it as it moves.
+            val a = Math.toRadians(sweep.value.toDouble())
+            val reach = rr * 1.6f
+            val dx = (Math.cos(a) * reach).toFloat()
+            val dy = (Math.sin(a) * reach).toFloat()
+            drawCircle(
+                brush = Brush.linearGradient(
+                    *accentStops
+                        .mapIndexed { k, col -> (k / (accentStops.size - 1f)) to col }
+                        .toTypedArray(),
+                    start = Offset(rc.x - dx, rc.y - dy),
+                    end = Offset(rc.x + dx, rc.y + dy),
+                ),
+                radius = rr,
+                center = rc,
+                // Stroke scales with the ring, else a full-width band survives at
+                // radius 0 and the circle never actually vanishes. Launch uses its own
+                // scale, or the stroke thinned out while the ring was still travelling.
+                style = Stroke(
+                    width = if (launchPkg != null) strokePx * launchRingFade.value else strokePx * scale.value,
+                ),
+                alpha = fade * ringIntro.value,
+            )
+        }
         // Drawn in two passes: every other slot, then the ring, then the hovered slot.
         // The ring has to pass over the dock, but the hovered icon has to pass over the
         // ring, so a single ordering cannot serve both.
@@ -742,27 +777,6 @@ fun RingOverlay(onDismiss: () -> Unit, onSettings: () -> Unit, onDrawer: () -> U
                     style = Stroke(width = 2.dp.toPx()),
                 )
             }
-            if (hot) {
-                // Hover ring around the DOCK slot, not the gesture circle.
-                val ba = Math.toRadians(-sweep.value.toDouble() * 4.0)
-                val br = r * 1.6f
-                val bdx = (Math.cos(ba) * br).toFloat()
-                val bdy = (Math.sin(ba) * br).toFloat()
-                drawCircle(
-                    brush = Brush.linearGradient(
-                        *accentStops
-                            .reversed()
-                            .mapIndexed { k, col -> (k / (accentStops.size - 1f)) to col }
-                            .toTypedArray(),
-                        start = Offset(pos.x + bdx, pos.y + bdy),
-                        end = Offset(pos.x - bdx, pos.y - bdy),
-                    ),
-                    radius = r + 5.5.dp.toPx(),
-                    center = pos,
-                    style = Stroke(width = 5.dp.toPx()),
-                    alpha = dockAlpha * lock,
-                )
-            }
             if (i != hiddenSlot) dockIcons[i]?.let { icon ->
                 // dstSize is an IntSize, so it truncates. Hitting the disc's exact
                 // float radius first and drawing at ceil keeps the icon covering the
@@ -780,11 +794,13 @@ fun RingOverlay(onDismiss: () -> Unit, onSettings: () -> Unit, onDrawer: () -> U
         // First pass: everything except the hovered slot.
         slots.forEachIndexed { i, pos -> if (i != hotIndex) drawSlot(i, pos) }
 
-        // Second pass: the hovered slot, over the resting dock.
-        if (hotIndex != null && hotIndex in slots.indices) drawSlot(hotIndex, slots[hotIndex])
-
-        // The ring goes over everything, hovered slot included.
+        // The ring goes over the resting dock. When seated it has already collapsed onto
+        // the hovered slot, so it has to be drawn BEFORE that slot's icon, or it paints
+        // over the icon it is ringing.
         drawRing()
+
+        // Second pass: the hovered slot, over the ring.
+        if (hotIndex != null && hotIndex in slots.indices) drawSlot(hotIndex, slots[hotIndex])
         // Launching icon, drawn over everything.
         val li = launchIcon
         val lp = launchPos.value
@@ -793,32 +809,6 @@ fun RingOverlay(onDismiss: () -> Unit, onSettings: () -> Unit, onDrawer: () -> U
             // exactly its on-slot size.
             val iconR = Dock.slotRadius(radiusPx) * launchScale.value
             val d = iconR * 2f
-            // Border matches the dock's hover geometry: slot radius + 5.5dp, 5dp stroke.
-            // Using a bare radius here made it visibly smaller than the one it replaced.
-            val bR = Dock.slotRadius(radiusPx) * launchBorderScale.value + 5.5.dp.toPx()
-            val bw = launchBorder.value
-            if (bw > 0f) {
-                val ba = Math.toRadians(-sweep.value.toDouble() * 4.0)
-                val br = bR * 1.6f
-                val bdx = (Math.cos(ba) * br).toFloat()
-                val bdy = (Math.sin(ba) * br).toFloat()
-                drawCircle(
-                    brush = Brush.linearGradient(
-                        *accentStops
-                            .reversed()
-                            .mapIndexed { k, col -> (k / (accentStops.size - 1f)) to col }
-                            .toTypedArray(),
-                        start = Offset(lp.x + bdx, lp.y + bdy),
-                        end = Offset(lp.x - bdx, lp.y - bdy),
-                    ),
-                    radius = bR,
-                    center = lp,
-                    // Constant stroke: scaling it with the border would make it vanish
-                    // as the border closes in.
-                    style = Stroke(width = 5.dp.toPx()),
-                    alpha = fade * bw,
-                )
-            }
             translate(left = lp.x - d / 2f, top = lp.y - d / 2f) {
                 drawImage(
                     image = li,
