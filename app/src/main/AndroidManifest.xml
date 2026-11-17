@@ -6,6 +6,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Holding the assistant role is what routes the long-press to us on modern Android;
+         the legacy ACTION_ASSIST filter alone is not enough. -->
+    <uses-permission android:name="android.permission.ASSISTANT" />
     <!-- Not a runtime permission: granted via Settings > Special app access > Usage access.
          Only used to find which app was foregrounded just before the home press. -->
     <uses-permission
@@ -74,6 +77,10 @@
             android:theme="@style/Theme.Hydrangea.Assist">
             <intent-filter>
                 <action android:name="android.intent.action.ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VOICE_COMMAND" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>

@@ -11,17 +11,15 @@ import android.provider.Settings
 /**
  * Resolves and relaunches whichever app was foregrounded immediately before the home press.
  *
- * This exists because a launcher cannot draw over the app it just displaced: pressing home
- * backgrounds that app, so "the overlay in place" has to mean "put the app back, then draw".
- * Relaunching is a fresh start for that app -- its scroll position and in-app state are gone.
- * It is a heuristic, not a replacement for a real overlay mechanism.
+ * A launcher cannot draw over the app it displaced -- pressing home backgrounds that app -- so
+ * "overlay in place" has to mean "put the app back, then draw". Relaunching is a fresh start for
+ * that app; its scroll position and in-app state are gone. A heuristic, not a real overlay.
  */
 object LastApp {
 
-    /** Whether the user granted usage access. Required; without it UsageEvents is empty. */
+    /** Whether the user granted usage access. Required; without it both queries come back empty. */
     fun hasUsageAccess(context: Context): Boolean {
         val ops = context.getSystemService(AppOpsManager::class.java) ?: return false
-        // unsafeCheckOpNoThrow is API 29+; checkOpNoThrow is the older, now-deprecated form.
         val mode = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
             ops.unsafeCheckOpNoThrow(
                 AppOpsManager.OPSTR_GET_USAGE_STATS,
@@ -44,35 +42,73 @@ object LastApp {
     }
 
     /**
-     * The package that was in the foreground just before us, or null if there is none.
+     * The package foregrounded just before us, or null.
      *
-     * Scans backwards from [since] because UsageEvents returns a chronological stream and we
-     * want the most recent RESUMED activity. Activities we own are skipped, as are launchers,
-     * so that pressing home twice in a row does not bounce back into Hydrangea.
+     * Tries events first (precise, but flaky for the very last transition) then falls back to
+     * aggregated stats, which lag slightly but survive the gap. Launchers and our own package
+     * are skipped so pressing home twice does not bounce back into Hydrangea.
      */
-    fun previousPackage(context: Context, since: Long): String? {
+    fun previousPackage(context: Context, lookbackMs: Long): String? {
         if (!hasUsageAccess(context)) return null
         val usm = context.getSystemService(UsageStatsManager::class.java) ?: return null
-        val events = usm.queryEvents(since, System.currentTimeMillis()) ?: return null
+        val now = System.currentTimeMillis()
+        val launchers = launcherPackages(context)
+        fromEvents(usm, context.packageName, now - lookbackMs, now, launchers)?.let { return it }
+        return fromStats(usm, context.packageName, now - lookbackMs, now, launchers)
+    }
+
+    private fun fromEvents(
+        usm: UsageStatsManager,
+        self: String,
+        from: Long,
+        to: Long,
+        launchers: Set<String>,
+    ): String? {
+        val events = usm.queryEvents(from, to) ?: return null
         val event = UsageEvents.Event()
         var best: Pair<Long, String>? = null
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
-            if (event.eventType != UsageEvents.Event.ACTIVITY_RESUMED) continue
+            val resumed = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                event.eventType == UsageEvents.Event.ACTIVITY_RESUMED
+            } else {
+                @Suppress("DEPRECATION")
+                event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND
+            }
+            if (!resumed) continue
             val pkg = event.packageName ?: continue
-            if (pkg == context.packageName) continue
+            if (pkg == self || pkg in launchers) continue
             val ts = event.timeStamp
             if (best == null || ts > best.first) best = ts to pkg
         }
         return best?.second
     }
 
+    private fun fromStats(
+        usm: UsageStatsManager,
+        self: String,
+        from: Long,
+        to: Long,
+        launchers: Set<String>,
+    ): String? =
+        usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, from, to)
+            ?.filter { it.packageName != self && it.lastTimeUsed > 0 && it.packageName !in launchers }
+            ?.maxByOrNull { it.lastTimeUsed }
+            ?.packageName
+
     /**
-     * Fires the package's launcher intent, then optionally [then] once it is on its way.
-     *
-     * The caller draws the ring AFTER this so the overlay lands on top of the restored app
-     * rather than over the home screen it is replacing.
+     * Every installed launcher. A launcher resumes on each home press, so treating one as
+     * "the previous app" bounces the user straight back into a home screen.
      */
+    private fun launcherPackages(context: Context): Set<String> {
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        return context.packageManager
+            .queryIntentActivities(intent, 0)
+            .map { it.activityInfo.packageName }
+            .toSet()
+    }
+
+    /** Fires the package's launcher intent. */
     fun relaunch(context: Context, pkg: String): Boolean {
         val launch = context.packageManager.getLaunchIntentForPackage(pkg) ?: return false
         launch.addFlags(

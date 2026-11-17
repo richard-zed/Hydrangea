@@ -1,6 +1,7 @@
 package rip.failed.hydrangea
 
 import android.Manifest
+import android.app.role.RoleManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -46,6 +47,7 @@ class SettingsActivity : ComponentActivity() {
     private var notifOk by mutableStateOf(false)
     private var isDefaultHome by mutableStateOf(false)
     private var usageOk by mutableStateOf(false)
+    private var assistantOk by mutableStateOf(false)
 
     private val notifLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { refresh() }
@@ -82,7 +84,8 @@ class SettingsActivity : ComponentActivity() {
                         usageOk = usageOk,
                         onOpenUsage = { LastApp.requestUsageAccess(this) },
                         onRequestNotif = ::requestNotifications,
-                        onOpenAssistant = ::openAssistantSettings,
+                        assistantOk = assistantOk,
+                        onOpenAssistant = ::requestAssistantRole,
                         onShowRing = { RingOverlayService.summonRing(this) },
                     )
                 }
@@ -99,6 +102,7 @@ class SettingsActivity : ComponentActivity() {
         overlayOk = Settings.canDrawOverlays(this)
         isDefaultHome = defaultHomePackage() == packageName
         usageOk = LastApp.hasUsageAccess(this)
+        assistantOk = hasAssistantRole()
         notifOk = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
                 PackageManager.PERMISSION_GRANTED
@@ -133,15 +137,43 @@ class SettingsActivity : ComponentActivity() {
 
     // There is no API to claim the assistant role. This deep-link is the only path; the
     // exact activity is not public, so fall back through several known screens.
-    private fun openAssistantSettings() {
-        val candidates = listOf(
-            Intent("android.intent.action.ASSISTANT_SETTINGS"),
-            Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS),
-            Intent(Settings.ACTION_SETTINGS),
-        )
-        for (intent in candidates) {
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            if (runCatching { startActivity(intent) }.isSuccess) return
+    /** Whether we already hold the assistant role. */
+    private fun hasAssistantRole(): Boolean = runCatching {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            // Pre-Q the role concept does not exist; fall back to "an assist handler exists".
+            packageManager.resolveActivity(
+                Intent(Intent.ACTION_ASSIST),
+                PackageManager.MATCH_DEFAULT_ONLY,
+            )?.activityInfo?.packageName == packageName
+        } else {
+            val rm = getSystemService(RoleManager::class.java) ?: return false
+            rm.isRoleHeld(RoleManager.ROLE_ASSISTANT)
+        }
+    }.getOrDefault(false)
+
+    /**
+     * Asks the system to make us the assistant. The role dialog is the only sanctioned path --
+     * Settings has no stable deep link for the assistant picker.
+     */
+    private fun requestAssistantRole() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            runCatching {
+                startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+            return
+        }
+        val rm = getSystemService(RoleManager::class.java)
+        if (rm != null &&
+            rm.isRoleAvailable(RoleManager.ROLE_ASSISTANT) &&
+            !rm.isRoleHeld(RoleManager.ROLE_ASSISTANT)
+        ) {
+            runCatching {
+                startActivityForResult(rm.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT), REQ_ASSISTANT)
+            }
+            return
+        }
+        runCatching {
+            startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }
 }
@@ -156,6 +188,7 @@ private fun Onboarding(
     onRequestNotif: () -> Unit,
     usageOk: Boolean,
     onOpenUsage: () -> Unit,
+    assistantOk: Boolean,
     onOpenAssistant: () -> Unit,
     onShowRing: () -> Unit,
 ) {
@@ -211,7 +244,7 @@ private fun Onboarding(
             title = "Digital assistant",
             body = "Optional. Assign Hydrangea as the assistant so a long-press summons the ring. " +
                 "This replaces your current assistant.",
-            granted = false,
+            granted = assistantOk,
             actionLabel = "Open assistant settings",
             onAction = onOpenAssistant,
             showStatus = false,
@@ -256,5 +289,14 @@ private fun GrantCard(
                 OutlinedButton(onClick = onAction) { Text(actionLabel) }
             }
         }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_ASSISTANT) refresh()
+    }
+
+    private companion object {
+        const val REQ_ASSISTANT = 4001
     }
 }
