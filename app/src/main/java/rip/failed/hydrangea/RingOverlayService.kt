@@ -69,10 +69,6 @@ class RingOverlayService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_SUMMON -> attach()
-            ACTION_OPEN_DRAWER -> {
-                attach()
-                root?.openDrawer()
-            }
             ACTION_HIDE -> {
                 detach()
                 stopSelf()
@@ -81,18 +77,14 @@ class RingOverlayService : Service() {
         return START_NOT_STICKY
     }
 
+
+
     private fun attach() {
         // Without this, every assistant invocation stacks another full-screen window.
         if (root != null) return
         if (!android.provider.Settings.canDrawOverlays(this)) return
 
         android.util.Log.i(TAG, "attach: canDraw=${android.provider.Settings.canDrawOverlays(this)}")
-        // Built before the ComposeView so setContent can bind the drawer callback onto it.
-        val container = OverlayHost(this).apply {
-            // Defensive: the theme carries a windowBackground that shows for one frame
-            // before Compose draws, which reads as a white flash.
-            setBackgroundColor(android.graphics.Color.TRANSPARENT)
-        }
         val view = ComposeView(this).apply {
             setBackgroundColor(android.graphics.Color.TRANSPARENT)
             setContent {
@@ -101,11 +93,15 @@ class RingOverlayService : Service() {
                     onSettings = ::openSettings,
                     // Placeholder drawer lives inside the overlay for now.
                     onDrawer = {},
-                    host = container,
                 )
             }
         }
-        container.addView(view)
+        val container = OverlayHost(this).apply {
+            // Defensive: the theme carries a windowBackground that shows for one frame
+            // before Compose draws, which reads as a white flash.
+            setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            addView(view)
+        }
         root = container
         isShowing = true
 
@@ -155,14 +151,13 @@ class RingOverlayService : Service() {
      */
     private fun openSettings() {
         detach()
-        val intent = android.content.Intent(this, SettingsActivity::class.java)
+        val intent = android.content.Intent(this, MainActivity::class.java)
             .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
         runCatching { startActivity(intent) }
             .onFailure { android.util.Log.e(TAG, "openSettings failed", it) }
     }
 
-    // Dismissing only detaches the window; the service stays up so the next home press
-    // finds isShowing true and can path straight to the drawer.
+    // Dismissing the ring must NOT kill the bar — the bar is the way back in.
     private fun hideFromOverlay() {
         detach()
     }
@@ -190,7 +185,7 @@ class RingOverlayService : Service() {
         }
         return builder
             .setContentTitle("Hydrangea")
-            .setContentText("Ring is on screen")
+            .setContentText("Ring active")
             .setSmallIcon(android.R.drawable.ic_menu_compass)
             .setOngoing(true)
             .build()
@@ -206,10 +201,8 @@ class RingOverlayService : Service() {
         private const val NOTIFICATION_ID = 1
         private const val ACTION_HIDE = "rip.failed.hydrangea.HIDE"
         private const val ACTION_SUMMON = "rip.failed.hydrangea.SUMMON"
-        private const val ACTION_OPEN_DRAWER = "rip.failed.hydrangea.OPEN_DRAWER"
 
         fun summonRing(context: Context) = send(context, ACTION_SUMMON)
-        fun openDrawer(context: Context) = send(context, ACTION_OPEN_DRAWER)
         fun hide(context: Context) = send(context, ACTION_HIDE)
 
         private fun send(context: Context, action: String) {

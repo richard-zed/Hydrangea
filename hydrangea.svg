@@ -31,15 +31,15 @@
      inkscape:clip-to-page="false"
      showguides="true"
      showgrid="false"
-     inkscape:zoom="2.2067871"
-     inkscape:cx="-52.338533"
-     inkscape:cy="27.415422"
+     inkscape:zoom="0.3987571"
+     inkscape:cx="-452.65652"
+     inkscape:cy="-359.8682"
      inkscape:window-width="1912"
      inkscape:window-height="1012"
      inkscape:window-x="0"
      inkscape:window-y="0"
      inkscape:window-maximized="0"
-     inkscape:current-layer="g27">
+     inkscape:current-layer="layer1">
     <sodipodi:guide
        position="501.30703,4514.5672"
        orientation="1,0"
@@ -62,18 +62,6 @@
   </sodipodi:namedview>
   <defs
      id="defs1">
-    <linearGradient
-       id="linearGradient37"
-       inkscape:collect="always">
-      <stop
-         style="stop-color:#f170c7;stop-opacity:1;"
-         offset="0"
-         id="stop38" />
-      <stop
-         style="stop-color:#746cd9;stop-opacity:1;"
-         offset="1"
-         id="stop39" />
-    </linearGradient>
     <linearGradient
        id="linearGradient28"
        inkscape:collect="always">
@@ -107,7 +95,25 @@
     <linearGradient
        inkscape:collect="always"
        xlink:href="#linearGradient28"
+       id="linearGradient68"
+       gradientUnits="userSpaceOnUse"
+       x1="4.203795"
+       y1="52.044956"
+       x2="100.32542"
+       y2="52.044956" />
+    <linearGradient
+       inkscape:collect="always"
+       xlink:href="#linearGradient28"
        id="linearGradient69"
+       gradientUnits="userSpaceOnUse"
+       x1="4.203795"
+       y1="52.044956"
+       x2="100.32542"
+       y2="52.044956" />
+    <linearGradient
+       inkscape:collect="always"
+       xlink:href="#linearGradient28"
+       id="linearGradient70"
        gradientUnits="userSpaceOnUse"
        x1="4.203795"
        y1="52.044956"
@@ -121,8 +127,7 @@
        x1="4.203795"
        y1="52.044956"
        x2="100.32542"
-       y2="52.044956"
-       gradientTransform="translate(-87.127603,-44.539376)" />
+       y2="52.044956" />
     <linearGradient
        inkscape:collect="always"
        xlink:href="#linearGradient28"
@@ -131,8 +136,7 @@
        x1="4.203795"
        y1="52.044956"
        x2="100.32542"
-       y2="52.044956"
-       gradientTransform="translate(-24.902055,4.5300615)" />
+       y2="52.044956" />
     <linearGradient
        inkscape:collect="always"
        xlink:href="#linearGradient28"
@@ -141,8 +145,7 @@
        x1="4.203795"
        y1="52.044956"
        x2="100.32542"
-       y2="52.044956"
-       gradientTransform="translate(1.3012448,1.591699)" />
+       y2="52.044956" />
     <linearGradient
        inkscape:collect="always"
        xlink:href="#linearGradient28"
@@ -169,8 +172,7 @@
        x1="4.203795"
        y1="52.044956"
        x2="100.32542"
-       y2="52.044956"
-       gradientTransform="translate(2.0858073,2.1802999)" />
+       y2="52.044956" />
     <linearGradient
        inkscape:collect="always"
        xlink:href="#linearGradient28"
@@ -210,6 +212,15 @@
     <linearGradient
        inkscape:collect="always"
        xlink:href="#linearGradient28"
+       id="linearGradient81"
+       gradientUnits="userSpaceOnUse"
+       x1="4.203795"
+       y1="52.044956"
+       x2="100.32542"
+       y2="52.044956" />
+    <linearGradient
+       inkscape:collect="always"
+       xlink:href="#linearGradient28"
        id="linearGradient82"
        gradientUnits="userSpaceOnUse"
        x1="4.203795"
@@ -220,6 +231,15 @@
        inkscape:collect="always"
        xlink:href="#linearGradient28"
        id="linearGradient83"
+       gradientUnits="userSpaceOnUse"
+       x1="4.203795"
+       y1="52.044956"
+       x2="100.32542"
+       y2="52.044956" />
+    <linearGradient
+       inkscape:collect="always"
+       xlink:href="#linearGradient28"
+       id="linearGradient84"
        gradientUnits="userSpaceOnUse"
        x1="4.203795"
        y1="52.044956"
@@ -270,25 +290,6 @@
        y1="52.044956"
        x2="100.32542"
        y2="52.044956" />
-    <linearGradient
-       inkscape:collect="always"
-       xlink:href="#linearGradient28"
-       id="linearGradient1"
-       gradientUnits="userSpaceOnUse"
-       x1="4.203795"
-       y1="52.044956"
-       x2="100.32542"
-       y2="52.044956"
-       gradientTransform="translate(-4.3826647,-79.66028)" />
-    <linearGradient
-       inkscape:collect="always"
-       xlink:href="#linearGradient37"
-       id="linearGradient39"
-       x1="54"
-       y1="5.9604645e-07"
-       x2="54"
-       y2="108"
-       gradientUnits="userSpaceOnUse" />
   </defs>
   <g
      inkscape:label="Layer 1"
@@ -302,53 +303,60 @@
        id="g27"
        style="fill:url(#linearGradient29)">
       <ellipse
-         style="fill:#ffffff;fill-opacity:0.1;stroke:url(#linearGradient39);stroke-width:6.17143;stroke-linecap:square;paint-order:stroke fill markers"
-         id="path4"
-         cx="54"
-         cy="54"
-         rx="50.914284"
-         ry="50.914288" />
-      <ellipse
-         style="fill:url(#linearGradient67);stroke-width:3.95581;stroke-linecap:square;paint-order:stroke fill markers;stroke:none"
+         style="fill:url(#linearGradient67);stroke-width:3.95581;stroke-linecap:square;paint-order:stroke fill markers"
          id="path3"
          cx="56.867393"
          cy="62.602821"
          rx="5.2603068"
          ry="6.6933084"
          transform="rotate(16.937057)" />
+      <ellipse
+         style="fill:url(#linearGradient68);stroke-width:3.85542;stroke-linecap:square;paint-order:stroke fill markers"
+         id="path3-6"
+         cx="-62.085197"
+         cy="49.328384"
+         rx="6.430964"
+         ry="5.2005544"
+         transform="matrix(-0.79634045,-0.60484865,-0.53574053,0.84438267,0,0)" />
       <path
          id="path3-9"
-         style="fill:url(#linearGradient69);stroke-width:4;stroke-linecap:square;paint-order:stroke fill markers;stroke:none"
+         style="fill:url(#linearGradient69);stroke-width:4;stroke-linecap:square;paint-order:stroke fill markers"
          d="m 53.916714,67.718828 c 0.571803,3.264001 -1.296506,7.708521 -3.677073,9.544621 -2.380569,1.836101 -5.175954,0.988625 -5.747756,-2.275374 -0.571802,-3.264001 1.074481,-7.537274 3.677076,-9.544621 2.602593,-2.007347 5.175951,-0.988625 5.747753,2.275374 z"
          sodipodi:nodetypes="sasss" />
       <ellipse
-         style="fill:url(#linearGradient71);stroke-width:4.12292;stroke-linecap:square;paint-order:stroke fill markers;stroke:none"
+         style="fill:url(#linearGradient70);stroke-width:3.88089;stroke-linecap:square;paint-order:stroke fill markers"
+         id="path3-1"
+         cx="22.278872"
+         cy="71.212944"
+         rx="5.6991363"
+         ry="5.9461722"
+         transform="matrix(0.97242659,-0.23320919,-0.09721493,0.99526341,0,0)" />
+      <ellipse
+         style="fill:url(#linearGradient71);stroke-width:4.12292;stroke-linecap:square;paint-order:stroke fill markers"
          id="path3-3"
-         cx="-56.89328"
-         cy="32.836216"
+         cx="30.234322"
+         cy="77.375595"
          rx="6.3744154"
          ry="6"
-         transform="matrix(0.12223929,-0.99250066,0.85080555,0.52548066,0,0)" />
+         transform="matrix(0.90865945,-0.41753803,0,1,0,0)" />
       <ellipse
-         style="fill:url(#linearGradient72);stroke-width:4.02648;stroke-linecap:square;paint-order:stroke fill markers;stroke:none"
+         style="fill:url(#linearGradient72);stroke-width:4.02648;stroke-linecap:square;paint-order:stroke fill markers"
          id="path3-97"
-         cx="14.099711"
-         cy="61.932621"
+         cx="39.001766"
+         cy="57.402561"
          rx="6.1157622"
          ry="5.9646215"
-         transform="matrix(0.86879658,-0.49516916,0.14453999,0.98949896,0,0)"
-         inkscape:transform-center-x="0.13590609"
-         inkscape:transform-center-y="-0.27181219" />
+         transform="matrix(0.99838595,-0.0567934,-0.3109168,0.95043713,0,0)" />
       <ellipse
-         style="fill:url(#linearGradient73);stroke-width:4.03133;stroke-linecap:square;paint-order:stroke fill markers;stroke:none"
+         style="fill:url(#linearGradient73);stroke-width:4.03133;stroke-linecap:square;paint-order:stroke fill markers"
          id="path3-97-1"
-         cx="32.558697"
-         cy="62.225483"
+         cx="31.257452"
+         cy="60.633785"
          rx="6.1087089"
          ry="5.9859138"
          transform="matrix(0.93095723,-0.36512825,0.10153989,0.99483147,0,0)" />
       <ellipse
-         style="fill:url(#linearGradient74);stroke-width:4.03133;stroke-linecap:square;paint-order:stroke fill markers;stroke:none"
+         style="fill:url(#linearGradient74);stroke-width:4.03133;stroke-linecap:square;paint-order:stroke fill markers"
          id="path3-97-1-3"
          cx="62.645504"
          cy="11.309072"
@@ -356,7 +364,7 @@
          ry="5.9859138"
          transform="matrix(0.96970923,0.24426218,-0.49585067,0.86840781,0,0)" />
       <ellipse
-         style="fill:url(#linearGradient75);stroke-width:4.03374;stroke-linecap:square;paint-order:stroke fill markers;stroke:none"
+         style="fill:url(#linearGradient75);stroke-width:4.03374;stroke-linecap:square;paint-order:stroke fill markers"
          id="path3-97-0"
          cx="-30.403395"
          cy="73.969376"
@@ -364,15 +372,15 @@
          ry="6.2462482"
          transform="matrix(-0.93475948,0.35528119,0.16974014,0.98548886,0,0)" />
       <ellipse
-         style="fill:url(#linearGradient76);stroke-width:4.14;stroke-linecap:square;paint-order:stroke fill markers;stroke:none"
+         style="fill:url(#linearGradient76);stroke-width:4.14;stroke-linecap:square;paint-order:stroke fill markers"
          id="path3-97-2"
-         cx="28.80051"
-         cy="52.223045"
+         cx="26.714703"
+         cy="50.042744"
          rx="6.4273515"
          ry="6"
          transform="matrix(0.91556008,-0.40218122,0.04716626,0.99888705,0,0)" />
       <ellipse
-         style="fill:url(#linearGradient77);stroke-width:4.43873;stroke-linecap:square;paint-order:stroke fill markers;stroke:none"
+         style="fill:url(#linearGradient77);stroke-width:4.43873;stroke-linecap:square;paint-order:stroke fill markers"
          id="path3-97-7-8"
          cx="-7.9831696"
          cy="77.934875"
@@ -380,7 +388,7 @@
          ry="6.6348224"
          transform="matrix(-0.47149121,0.88187076,0.61685641,0.78707571,0,0)" />
       <ellipse
-         style="fill:url(#linearGradient78);stroke-width:3.97457;stroke-linecap:square;paint-order:stroke fill markers;stroke:none"
+         style="fill:url(#linearGradient78);stroke-width:3.97457;stroke-linecap:square;paint-order:stroke fill markers"
          id="path3-97-4"
          cx="17.714962"
          cy="58.478394"
@@ -390,13 +398,13 @@
          inkscape:transform-center-x="0.28304797"
          inkscape:transform-center-y="0.31477726" />
       <circle
-         style="fill:url(#linearGradient79);stroke-width:4;stroke-linecap:square;paint-order:stroke fill markers;stroke:none"
+         style="fill:url(#linearGradient79);stroke-width:4;stroke-linecap:square;paint-order:stroke fill markers"
          id="path3-97-3"
          cx="73.561905"
          cy="58.783649"
          r="6" />
       <ellipse
-         style="fill:url(#linearGradient80);stroke-width:3.96575;stroke-linecap:square;paint-order:stroke fill markers;stroke:none"
+         style="fill:url(#linearGradient80);stroke-width:3.96575;stroke-linecap:square;paint-order:stroke fill markers"
          id="path3-97-9"
          cx="13.715831"
          cy="-74.694344"
@@ -404,7 +412,15 @@
          ry="7.287385"
          transform="matrix(0.45920514,-0.88833025,-0.84577246,-0.53354377,0,0)" />
       <ellipse
-         style="fill:url(#linearGradient82);stroke-width:4.105;stroke-linecap:square;paint-order:stroke fill markers;stroke:none"
+         style="fill:url(#linearGradient81);stroke-width:4.15668;stroke-linecap:square;paint-order:stroke fill markers"
+         id="path3-97-04"
+         cx="64.955963"
+         cy="49.165516"
+         rx="6.4792409"
+         ry="6"
+         transform="matrix(0.99631106,-0.08581534,0.45551478,0.89022822,0,0)" />
+      <ellipse
+         style="fill:url(#linearGradient82);stroke-width:4.105;stroke-linecap:square;paint-order:stroke fill markers"
          id="path3-97-04-8"
          cx="62.640762"
          cy="57.522301"
@@ -412,27 +428,35 @@
          ry="6"
          transform="matrix(0.94949977,-0.31376773,0,1,0,0)" />
       <ellipse
-         style="fill:url(#linearGradient83);stroke-width:4.05759;stroke-linecap:square;paint-order:stroke fill markers;stroke:none"
+         style="fill:url(#linearGradient83);stroke-width:4.05759;stroke-linecap:square;paint-order:stroke fill markers"
          id="path3-97-22"
          cx="-13.449414"
          cy="-108.71227"
          rx="6.5801868"
          ry="5.6296401"
          transform="matrix(0.69105123,-0.72280578,-0.86534495,-0.50117673,0,0)" />
+      <ellipse
+         style="fill:url(#linearGradient84);stroke-width:4.03616;stroke-linecap:square;paint-order:stroke fill markers"
+         id="path3-97-94"
+         cx="58.221901"
+         cy="-103.03999"
+         rx="7.1662154"
+         ry="5.114809"
+         transform="matrix(-0.13485462,0.9908654,-0.998548,0.05386916,0,0)" />
       <circle
-         style="fill:url(#linearGradient85);stroke-width:4;stroke-linecap:square;paint-order:stroke fill markers;stroke:none"
+         style="fill:url(#linearGradient85);stroke-width:4;stroke-linecap:square;paint-order:stroke fill markers"
          id="path3-97-11"
          cx="83.09288"
          cy="50.01577"
          r="6" />
       <circle
-         style="fill:url(#linearGradient86);stroke-width:4;stroke-linecap:square;paint-order:stroke fill markers;stroke:none"
+         style="fill:url(#linearGradient86);stroke-width:4;stroke-linecap:square;paint-order:stroke fill markers"
          id="path3-97-11-7"
          cx="64.290634"
          cy="50.01577"
          r="6" />
       <ellipse
-         style="fill:url(#linearGradient87);stroke-width:4.29828;stroke-linecap:square;paint-order:stroke fill markers;stroke:none"
+         style="fill:url(#linearGradient87);stroke-width:4.29828;stroke-linecap:square;paint-order:stroke fill markers"
          id="path3-97-8"
          cx="-44.652618"
          cy="54.374527"
@@ -440,29 +464,19 @@
          rx="6.9282031"
          ry="6" />
       <circle
-         style="fill:url(#linearGradient88);stroke-width:4;stroke-linecap:square;paint-order:stroke fill markers;stroke:none"
+         style="fill:url(#linearGradient88);stroke-width:4;stroke-linecap:square;paint-order:stroke fill markers"
          id="path3-97-88"
          cx="73.561905"
          cy="40.581898"
          r="6" />
       <ellipse
-         style="fill:url(#linearGradient89);stroke-width:4.02927;stroke-linecap:square;paint-order:stroke fill markers;stroke:none"
+         style="fill:url(#linearGradient89);stroke-width:4.02927;stroke-linecap:square;paint-order:stroke fill markers"
          id="path3-97-43"
          cx="69.502007"
          cy="-68.320938"
          rx="6.0881171"
          ry="6"
          transform="matrix(-0.10633772,0.99433007,-0.99796509,0.0637626,0,0)" />
-      <ellipse
-         style="fill:url(#linearGradient1);stroke-width:3.85542;stroke-linecap:square;paint-order:stroke fill markers;stroke:none"
-         id="path3-6"
-         cx="-66.467865"
-         cy="-30.331894"
-         rx="6.430964"
-         ry="5.2005544"
-         transform="matrix(0.01693019,-0.99985667,-0.99773888,0.06720958,0,0)"
-         inkscape:transform-center-x="0.11182081"
-         inkscape:transform-center-y="0.54908505" />
     </g>
   </g>
 </svg>

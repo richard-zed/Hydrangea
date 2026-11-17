@@ -1,33 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Holding the assistant role is what routes the long-press to us on modern Android;
-         the legacy ACTION_ASSIST filter alone is not enough. -->
-    <uses-permission android:name="android.permission.ASSISTANT" />
-    <!-- Not a runtime permission: granted via Settings > Special app access > Usage access.
-         Only used to find which app was foregrounded just before the home press. -->
-    <uses-permission
-        android:name="android.permission.PACKAGE_USAGE_STATS"
-        tools:ignore="ProtectedPermissions" />
 
-    <!-- Package visibility: without these the drawer and dock resolve nothing on
-         Android 11+. LAUNCHER feeds the app list; HOME lets us list other launchers. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
-        <intent>
-            <action android:name="android.intent.action.MAIN" />
-            <category android:name="android.intent.category.HOME" />
-        </intent>
     </queries>
-
 
     <application
         android:allowBackup="false"
@@ -37,34 +21,9 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Hydrangea">
 
-        <!-- The launcher entry point. CATEGORY_HOME is the only way to receive the home
-             gesture; without being selected as the default home screen it never fires.
-             singleTask so a repeated press arrives via onNewIntent instead of stacking.
-             It must NOT use Theme.NoDisplay: that demands finish() before onResume, which
-             kills the instance this needs to keep. Theme.Hydrangea.Home is a real, empty,
-             transparent window instead. stateNotNeeded so a process death does not try to
-             restore a blank activity. -->
         <activity
-            android:name=".HomeActivity"
-            android:exported="true"
-            android:launchMode="singleTask"
-            android:excludeFromRecents="true"
-            android:stateNotNeeded="true"
-            android:windowSoftInputMode="adjustNothing"
-            android:theme="@style/Theme.Hydrangea.Home">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.HOME" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
-        </activity>
-
-        <!-- Settings and permission grants. Reachable from the overlay's gear and from the
-             app icon. -->
-        <activity
-            android:name=".SettingsActivity"
-            android:exported="true"
-            android:launchMode="singleTask">
+            android:name=".MainActivity"
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -77,10 +36,6 @@
             android:theme="@style/Theme.Hydrangea.Assist">
             <intent-filter>
                 <action android:name="android.intent.action.ASSIST" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.VOICE_COMMAND" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
