@@ -27,7 +27,6 @@ class RingOverlayService : Service() {
 
     private lateinit var windowManager: WindowManager
     private var root: OverlayHost? = null
-    private var barView: HomeBarView? = null
 
     private val warm = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -69,54 +68,17 @@ class RingOverlayService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_SHOW -> startBar()
-            ACTION_SUMMON -> {
-                startBar()
+            ACTION_SUMMON -> attach()
+            ACTION_OPEN_DRAWER -> {
                 attach()
+                root?.openDrawer()
             }
             ACTION_HIDE -> {
                 detach()
-                stopBar()
                 stopSelf()
             }
         }
         return START_NOT_STICKY
-    }
-
-    private fun barParams(): WindowManager.LayoutParams {
-        // Thin strip hugging the bottom edge. Height is deliberately small: the grab area is
-        // the strip, and anything taller eats into keyboards and app content.
-        // 6dp: the thinnest strip that still registers reliably. The drawn pill inside
-        // is a hairline, so nothing visible fills this height.
-        val barHeight = (6 * resources.displayMetrics.density).toInt()
-        return WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            barHeight,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            // NOT_FOCUSABLE so it never steals keyboard focus. Not NOT_TOUCHABLE: it has to
-            // hear the tap, and that is the whole question this PoC answers.
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT,
-        ).apply {
-            gravity = Gravity.BOTTOM or Gravity.START
-            // With BOTTOM gravity a POSITIVE y lifts the window; negative pushes it off
-            // screen. Lift by the strip's dead margin so the centred pill lands on the edge.
-            y = ((barHeight - (2.5f * resources.displayMetrics.density).toInt()) / 2)
-        }
-    }
-
-    private fun startBar() {
-        if (barView != null) return
-        val bar = HomeBarView(this) { attach() }
-        barView = bar
-        runCatching { windowManager.addView(bar, barParams()) }
-            .onFailure { android.util.Log.e(TAG, "bar addView failed", it) }
-    }
-
-    private fun stopBar() {
-        barView?.let { runCatching { windowManager.removeView(it) } }
-        barView = null
     }
 
     private fun attach() {
@@ -125,6 +87,12 @@ class RingOverlayService : Service() {
         if (!android.provider.Settings.canDrawOverlays(this)) return
 
         android.util.Log.i(TAG, "attach: canDraw=${android.provider.Settings.canDrawOverlays(this)}")
+        // Built before the ComposeView so setContent can bind the drawer callback onto it.
+        val container = OverlayHost(this).apply {
+            // Defensive: the theme carries a windowBackground that shows for one frame
+            // before Compose draws, which reads as a white flash.
+            setBackgroundColor(android.graphics.Color.TRANSPARENT)
+        }
         val view = ComposeView(this).apply {
             setBackgroundColor(android.graphics.Color.TRANSPARENT)
             setContent {
@@ -133,15 +101,11 @@ class RingOverlayService : Service() {
                     onSettings = ::openSettings,
                     // Placeholder drawer lives inside the overlay for now.
                     onDrawer = {},
+                    host = container,
                 )
             }
         }
-        val container = OverlayHost(this).apply {
-            // Defensive: the theme carries a windowBackground that shows for one frame
-            // before Compose draws, which reads as a white flash.
-            setBackgroundColor(android.graphics.Color.TRANSPARENT)
-            addView(view)
-        }
+        container.addView(view)
         root = container
         isShowing = true
 
@@ -191,13 +155,14 @@ class RingOverlayService : Service() {
      */
     private fun openSettings() {
         detach()
-        val intent = android.content.Intent(this, MainActivity::class.java)
+        val intent = android.content.Intent(this, SettingsActivity::class.java)
             .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
         runCatching { startActivity(intent) }
             .onFailure { android.util.Log.e(TAG, "openSettings failed", it) }
     }
 
-    // Dismissing the ring must NOT kill the bar — the bar is the way back in.
+    // Dismissing only detaches the window; the service stays up so the next home press
+    // finds isShowing true and can path straight to the drawer.
     private fun hideFromOverlay() {
         detach()
     }
@@ -206,7 +171,6 @@ class RingOverlayService : Service() {
         runCatching { unregisterReceiver(packageReceiver) }
         warm.cancel()
         detach()
-        stopBar()
         super.onDestroy()
     }
 
@@ -226,7 +190,7 @@ class RingOverlayService : Service() {
         }
         return builder
             .setContentTitle("Hydrangea")
-            .setContentText("Ring active")
+            .setContentText("Ring is on screen")
             .setSmallIcon(android.R.drawable.ic_menu_compass)
             .setOngoing(true)
             .build()
@@ -240,12 +204,12 @@ class RingOverlayService : Service() {
         private const val TAG = "Hydrangea"
         private const val CHANNEL_ID = "ring"
         private const val NOTIFICATION_ID = 1
-        private const val ACTION_SHOW = "rip.failed.hydrangea.SHOW"
         private const val ACTION_HIDE = "rip.failed.hydrangea.HIDE"
         private const val ACTION_SUMMON = "rip.failed.hydrangea.SUMMON"
+        private const val ACTION_OPEN_DRAWER = "rip.failed.hydrangea.OPEN_DRAWER"
 
-        fun show(context: Context) = send(context, ACTION_SHOW)
         fun summonRing(context: Context) = send(context, ACTION_SUMMON)
+        fun openDrawer(context: Context) = send(context, ACTION_OPEN_DRAWER)
         fun hide(context: Context) = send(context, ACTION_HIDE)
 
         private fun send(context: Context, action: String) {

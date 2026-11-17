@@ -12,14 +12,11 @@ class AssistActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (android.provider.Settings.canDrawOverlays(this)) {
-            // show() brings up the bar; the ring is summoned by tapping it. Launching the
-            // ring directly here would leave no way back once it is dismissed.
-            RingOverlayService.show(this)
             RingOverlayService.summonRing(this)
             finish()
         } else {
             // No overlay permission: fall back so the user sees why.
-            startActivity(android.content.Intent(this, MainActivity::class.java))
+            startActivity(android.content.Intent(this, SettingsActivity::class.java))
             finish()
         }
     }

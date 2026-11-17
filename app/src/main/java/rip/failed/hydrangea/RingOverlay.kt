@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import android.content.Intent
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -55,6 +56,9 @@ import kotlin.math.hypot
 
 private val GradientA = Color(0xFF746CD9)
 private val GradientB = Color(0xFFF170C7)
+// Sweep period while a dock slot is hovered; 3x faster than rest.
+private const val HOVER_SWEEP_MS = 1500 / 3
+private const val REST_SWEEP_MS = 1500
 
 // Resting position: centred horizontally, shifted down 100 device pixels.
 private fun homeOf(size: IntSize, verticalBiasPx: Float) =
@@ -65,7 +69,13 @@ private val RingStroke = 8.dp
 private val TargetRadius = 13.dp
 
 @Composable
-fun RingOverlay(onDismiss: () -> Unit, onSettings: () -> Unit, onDrawer: () -> Unit) {
+fun RingOverlay(
+    onDismiss: () -> Unit,
+    onSettings: () -> Unit,
+    onDrawer: () -> Unit,
+    /** Set by the service so a second home press can drive the drawer from outside. */
+    host: OverlayHost? = null,
+) {
     val context = LocalContext.current
     val isDark = isSystemInDarkTheme()
     // Scrim is dark regardless of system theme, so the palette follows the dark scheme.
@@ -76,11 +86,11 @@ fun RingOverlay(onDismiss: () -> Unit, onSettings: () -> Unit, onDrawer: () -> U
     val ringColor = if (isDark) scheme.primary else scheme.inversePrimary
     // Panel uses the scheme's surface so it reads as part of the same theme.
     val surfaceColor = scheme.surface
-    // Rotating sweep built from the Material You accent roles. Repeated so the seam wraps.
+    // Rotating sweep: two stops only. A third stop repeated the start colour so the
+    // sweep wrapped seamlessly, which flattened the middle of the ramp.
     val accentStops = listOf(
         GradientA,
         GradientB,
-        GradientA,
     )
 
     val density = LocalDensity.current
@@ -141,24 +151,35 @@ fun RingOverlay(onDismiss: () -> Unit, onSettings: () -> Unit, onDrawer: () -> U
     var drawerOpen by remember { mutableStateOf(false) }
     val drawerSlide = remember { Animatable(0f) }
 
+    // Where the drop will land, for highlighting. Declared above the sweep loop, which
+    // reads it to pick its period.
+    var dockHot by remember { mutableStateOf<Int?>(null) }
     // Continuous rotation for the ring gradient. A Canvas only repaints when a read state
     // changes, so this has to be an Animatable loop rather than a time-based angle.
     // Cancelled while the ring is hidden: an infinite loop kept the whole canvas
     // recomposing behind the drawer for a rotation nobody could see.
-    val sweep = remember { Animatable(0f) }
+    // 270 starts the end stop (pink, GradientB) at the top: the end offset is
+    // +dx/+dy, which points right at 0 degrees and straight up at 270.
+    val sweep = remember { Animatable(270f) }
     // derivedStateOf, not a plain read: ringIntro.value changes every frame of the intro,
     // which would re-key the effect below on each one and restart the sweep.
     val ringOnScreen by remember {
         derivedStateOf { !drawerOpen && ringIntro.value > 0f }
     }
-    LaunchedEffect(ringOnScreen) {
-        if (!ringOnScreen) return@LaunchedEffect
+    // The launch stops the sweep and pins it at 270, then clears this to let the loop
+    // below resume. Null while free-running.
+    var sweepPinned by remember { mutableStateOf(false) }
+    LaunchedEffect(ringOnScreen, sweepPinned) {
+        if (!ringOnScreen || sweepPinned) return@LaunchedEffect
         while (true) {
             // Wrap via the angle, not the Animatable: sweeping to an ever-growing
             // target lost precision and stalled. Reset while the value is a multiple
             // of 360, which is the same angle as 0.
             sweep.snapTo(sweep.value % 360f)
-            sweep.animateTo(sweep.value + 360f, tween(1500, easing = LinearEasing))
+            // Duration read each lap rather than keyed into a LaunchedEffect(dockHot):
+            // re-keying restarts the animation and the sweep would jump on every hover.
+            val period = if (dockHot != null) HOVER_SWEEP_MS else REST_SWEEP_MS
+            sweep.animateTo(sweep.value + 360f, tween(period, easing = LinearEasing))
         }
     }
     // Launch choreography: a dock icon animates to screen centre, swells, then the ring
@@ -178,11 +199,31 @@ fun RingOverlay(onDismiss: () -> Unit, onSettings: () -> Unit, onDrawer: () -> U
     // 1 -> 0 across the icon's grow phase: the ring shrinks into the swelling icon and
     // is swallowed by it. Its own value, so the two are free to move oppositely.
     val launchRingFade = remember { Animatable(0f) }
-    // The hover border rides along with a launching icon: 0 = none, else the border's
-    // alpha, so it can be faded independently of the icon's own scale.
-    // Border alpha for a launching icon, plus its own size so it can shrink while the
-    // icon grows. Starts at the hovered slot's size.
     val uiScope = rememberCoroutineScope()
+
+    // Shared by the ring-release path and the external second-home-press path so both
+    // produce the same transition rather than a second, subtly different one.
+    val openDrawerSheet: (Boolean) -> Unit = { fromRing ->
+        if (!drawerOpen) {
+            drawerOpen = true
+            uiScope.launch {
+                if (fromRing) {
+                    drawerSlide.animateTo(1f, tween(600, easing = FastOutSlowInEasing))
+                    targetReveal.animateTo(0f, tween(200))
+                } else {
+                    drawerSlide.animateTo(1f, tween(320, easing = FastOutSlowInEasing))
+                }
+                onDrawer()
+            }
+        }
+    }
+    LaunchedEffect(host) {
+        host?.bindOpenDrawer { openDrawerSheet(false) }
+    }
+    DisposableEffect(host) {
+        onDispose { host?.bindOpenDrawer(null) }
+    }
+
 
     val gearPainter = painterResource(R.drawable.ic_gear)
 
@@ -210,8 +251,6 @@ fun RingOverlay(onDismiss: () -> Unit, onSettings: () -> Unit, onDrawer: () -> U
             }.getOrNull()
         }
     }
-    // Where the drop will land, for highlighting.
-    var dockHot by remember { mutableStateOf<Int?>(null) }
     // The held icon needs its own position. Sharing dragPos meant the ring gesture
     // clearing it to Unspecified also blanked the held icon mid-drag.
     var holdPos by remember { mutableStateOf(Offset.Unspecified) }
@@ -233,13 +272,20 @@ fun RingOverlay(onDismiss: () -> Unit, onSettings: () -> Unit, onDrawer: () -> U
     // Slot -> centre -> swell -> hand off. Mirrors the drawer handoff in feel: the ring
     // collapses while the icon grows, then the icon itself shrinks away as the app opens.
     suspend fun launchFromDock(pkg: String) {
-        // Hold until the sweep is on a quarter turn: the gradient reads as upright at
-        // 90/270 and flat at 0/180, so starting mid-rotation makes the collapse look like
-        // it lurched. Nearest quarter is computed rather than polled, since the sweep
-        // advances at exactly 360deg per 1500ms -- at most a 250ms wait.
+        // Pin the gradient at 270, where pink reads at the top, before the collapse.
+        // Merely waiting for the sweep to pass 270 was not enough: the collapse takes
+        // ~700ms, so at 1500ms a lap the ring turned ~168 more degrees underneath it
+        // and the icon froze at whatever angle it reached -- which is why it settled
+        // on quarter turns. Two stops removed the 180-degree symmetry that used to
+        // make any quarter look acceptable, so it now has to actually be stopped.
         if (ringIntro.value > 0f) {
-            val off = ((sweep.value % 90f) + 90f) % 90f
-            delay((minOf(off, 90f - off) / 360f * 1500f).toLong())
+            val target = 270f
+            val cur = sweep.value % 360f
+            val off = ((target - cur) % 360f + 360f) % 360f
+            val period = if (dockHot != null) HOVER_SWEEP_MS else REST_SWEEP_MS
+            // Ease into 270 rather than cutting to it, then hold for the collapse.
+            sweep.animateTo(target, tween((off / 360f * period).toInt().coerceAtLeast(1), easing = LinearEasing))
+            sweepPinned = true
         }
         launchPkg = pkg
         // Hide the source slot's icon, otherwise it is drawn twice: once staying in the
@@ -283,6 +329,8 @@ fun RingOverlay(onDismiss: () -> Unit, onSettings: () -> Unit, onDrawer: () -> U
         onDismiss()
         // Cleared last: the ring rides hiddenSlot to stay seated through the exit fade.
         hiddenSlot = null
+        // Release the pinned sweep so the next summon starts rotating again.
+        sweepPinned = false
     }
 
     // Pick a dock icon up. The same held-icon plumbing the drawer uses, so release
@@ -549,12 +597,7 @@ fun RingOverlay(onDismiss: () -> Unit, onSettings: () -> Unit, onDrawer: () -> U
                             if (hitId == DrawerTarget.id) {
                                 // Sheet starts rising as the ring finishes collapsing, so the
                                 // two read as one movement instead of a pause then a slide.
-                                drawerOpen = true
-                                launch {
-                                    drawerSlide.animateTo(1f, tween(600, easing = FastOutSlowInEasing))
-                                    targetReveal.animateTo(0f, tween(200))
-                                    onDrawer()
-                                }
+                                openDrawerSheet(true)
                                 // Ring state is deliberately NOT restored here. Setting
                                 // drawerOpen only takes effect next frame, so a snapTo in
                                 // this same dispatch pops the ring back to full size for

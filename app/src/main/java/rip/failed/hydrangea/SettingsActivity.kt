@@ -40,10 +40,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 
-class MainActivity : ComponentActivity() {
+class SettingsActivity : ComponentActivity() {
 
     private var overlayOk by mutableStateOf(false)
     private var notifOk by mutableStateOf(false)
+    private var isDefaultHome by mutableStateOf(false)
 
     private val notifLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { refresh() }
@@ -75,6 +76,8 @@ class MainActivity : ComponentActivity() {
                                 )
                             )
                         },
+                        isDefaultHome = isDefaultHome,
+                        onPickHome = ::pickHome,
                         onRequestNotif = ::requestNotifications,
                         onOpenAssistant = ::openAssistantSettings,
                         onShowRing = { RingOverlayService.summonRing(this) },
@@ -91,11 +94,28 @@ class MainActivity : ComponentActivity() {
 
     private fun refresh() {
         overlayOk = Settings.canDrawOverlays(this)
+        isDefaultHome = defaultHomePackage() == packageName
         notifOk = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
                 PackageManager.PERMISSION_GRANTED
         } else {
             true
+        }
+    }
+
+    /** The current default HOME handler, or null when the system has none (unlocked). */
+    private fun defaultHomePackage(): String? {
+        val filter = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        return packageManager.resolveActivity(filter, PackageManager.MATCH_DEFAULT_ONLY)
+            ?.activityInfo?.packageName
+    }
+
+    // There is no API to claim the home role directly; the chooser is the only path.
+    private fun pickHome() {
+        runCatching {
+            startActivity(Intent(Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.onFailure {
+            startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }
 
@@ -127,6 +147,8 @@ private fun Onboarding(
     overlayOk: Boolean,
     notifOk: Boolean,
     onOpenOverlay: () -> Unit,
+    isDefaultHome: Boolean,
+    onPickHome: () -> Unit,
     onRequestNotif: () -> Unit,
     onOpenAssistant: () -> Unit,
     onShowRing: () -> Unit,
@@ -140,7 +162,7 @@ private fun Onboarding(
     ) {
         Text("Hydrangea", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
         Text(
-            "A ring that floats over any app. Grant the three items below, then summon it.",
+            "A ring at home. Set Hydrangea as your home screen, then press home to summon.",
             style = MaterialTheme.typography.bodyMedium,
         )
 
@@ -158,6 +180,15 @@ private fun Onboarding(
             granted = notifOk,
             actionLabel = "Allow",
             onAction = onRequestNotif,
+        )
+
+        GrantCard(
+            title = "Set as home screen",
+            body = "Required. Home press is the only way to summon the ring, and only the " +
+                "default home screen receives it. Press once for the ring, twice for the drawer.",
+            granted = isDefaultHome,
+            actionLabel = "Choose default",
+            onAction = onPickHome,
         )
 
         GrantCard(

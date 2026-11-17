@@ -32,6 +32,18 @@ class OverlayHost(context: Context) : FrameLayout(context), LifecycleOwner, Save
         lifecycleRegistry.currentState = Lifecycle.State.RESUMED
     }
 
+    /** Set by the composition so the service can drive the drawer from outside Compose. */
+    @Volatile
+    private var openDrawerCallback: (() -> Unit)? = null
+
+    fun bindOpenDrawer(cb: (() -> Unit)?) {
+        openDrawerCallback = cb
+    }
+
+    fun openDrawer() {
+        post { openDrawerCallback?.invoke() }
+    }
+
     fun destroy() {
         lifecycleRegistry.currentState = Lifecycle.State.DESTROYED
     }

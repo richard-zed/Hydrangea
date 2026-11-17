@@ -6,12 +6,19 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Package visibility: without these the drawer and dock resolve nothing on
+         Android 11+. LAUNCHER feeds the app list; HOME lets us list other launchers. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
     </queries>
+
 
     <application
         android:allowBackup="false"
@@ -21,9 +28,29 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Hydrangea">
 
+        <!-- The launcher entry point. CATEGORY_HOME is the only way to receive the home
+             gesture; without being selected as the default home screen it never fires.
+             singleTask so a repeated press arrives via onNewIntent instead of stacking.
+             No theme override: it draws no UI, the overlay window does the drawing. -->
         <activity
-            android:name=".MainActivity"
-            android:exported="true">
+            android:name=".HomeActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.Hydrangea.Assist">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- Settings and permission grants. Reachable from the overlay's gear and from the
+             app icon. -->
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="true"
+            android:launchMode="singleTask">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
