@@ -45,6 +45,7 @@ class SettingsActivity : ComponentActivity() {
     private var overlayOk by mutableStateOf(false)
     private var notifOk by mutableStateOf(false)
     private var isDefaultHome by mutableStateOf(false)
+    private var usageOk by mutableStateOf(false)
 
     private val notifLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { refresh() }
@@ -78,6 +79,8 @@ class SettingsActivity : ComponentActivity() {
                         },
                         isDefaultHome = isDefaultHome,
                         onPickHome = ::pickHome,
+                        usageOk = usageOk,
+                        onOpenUsage = { LastApp.requestUsageAccess(this) },
                         onRequestNotif = ::requestNotifications,
                         onOpenAssistant = ::openAssistantSettings,
                         onShowRing = { RingOverlayService.summonRing(this) },
@@ -95,6 +98,7 @@ class SettingsActivity : ComponentActivity() {
     private fun refresh() {
         overlayOk = Settings.canDrawOverlays(this)
         isDefaultHome = defaultHomePackage() == packageName
+        usageOk = LastApp.hasUsageAccess(this)
         notifOk = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
                 PackageManager.PERMISSION_GRANTED
@@ -150,6 +154,8 @@ private fun Onboarding(
     isDefaultHome: Boolean,
     onPickHome: () -> Unit,
     onRequestNotif: () -> Unit,
+    usageOk: Boolean,
+    onOpenUsage: () -> Unit,
     onOpenAssistant: () -> Unit,
     onShowRing: () -> Unit,
 ) {
@@ -189,6 +195,16 @@ private fun Onboarding(
             granted = isDefaultHome,
             actionLabel = "Choose default",
             onAction = onPickHome,
+        )
+
+        GrantCard(
+            title = "Usage access",
+            body = "Optional. Lets a home press put the app you were just using back on " +
+                "screen before the ring draws, instead of leaving you on a blank home. " +
+                "Without it the ring still opens, just over nothing.",
+            granted = usageOk,
+            actionLabel = "Open settings",
+            onAction = onOpenUsage,
         )
 
         GrantCard(
