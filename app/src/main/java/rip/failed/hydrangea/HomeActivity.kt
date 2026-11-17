@@ -30,6 +30,9 @@ class HomeActivity : Activity() {
     private fun handleHomePress() {
         if (!android.provider.Settings.canDrawOverlays(this)) {
             startActivity(Intent(this, SettingsActivity::class.java))
+            // Nothing here can draw, so there is no reason to stay resumed. Finishing is
+            // safe on this path: the next press relaunches rather than needing onNewIntent.
+            finish()
             return
         }
         // isShowing means "an overlay window exists". When the service has been killed

@@ -31,13 +31,18 @@
         <!-- The launcher entry point. CATEGORY_HOME is the only way to receive the home
              gesture; without being selected as the default home screen it never fires.
              singleTask so a repeated press arrives via onNewIntent instead of stacking.
-             No theme override: it draws no UI, the overlay window does the drawing. -->
+             It must NOT use Theme.NoDisplay: that demands finish() before onResume, which
+             kills the instance this needs to keep. Theme.Hydrangea.Home is a real, empty,
+             transparent window instead. stateNotNeeded so a process death does not try to
+             restore a blank activity. -->
         <activity
             android:name=".HomeActivity"
             android:exported="true"
             android:launchMode="singleTask"
             android:excludeFromRecents="true"
-            android:theme="@style/Theme.Hydrangea.Assist">
+            android:stateNotNeeded="true"
+            android:windowSoftInputMode="adjustNothing"
+            android:theme="@style/Theme.Hydrangea.Home">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.HOME" />
