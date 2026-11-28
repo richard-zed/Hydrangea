@@ -1,8 +1,5 @@
 package rip.failed.hydrangea
 
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -12,7 +9,14 @@ import android.os.IBinder
 import android.view.Gravity
 import android.view.WindowManager
 import androidx.compose.ui.platform.ComposeView
-import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.savedstate.SavedStateRegistry
+import androidx.savedstate.SavedStateRegistryController
+import androidx.savedstate.SavedStateRegistryOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -23,7 +27,15 @@ import kotlinx.coroutines.launch
  * Hosts the single full-screen overlay window. The window is touchable across its
  * whole area: taps inside the ring belong to the ring, taps outside dismiss.
  */
-class RingOverlayService : Service() {
+class RingOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
+
+    private val lifecycleRegistry = LifecycleRegistry(this)
+    private val savedStateController = SavedStateRegistryController.create(this)
+
+    // A plain Service is not a lifecycle owner, and a ComposeView attached to a window
+    // without one throws before it draws. These two hand it what an Activity would.
+    override val lifecycle: Lifecycle get() = lifecycleRegistry
+    override val savedStateRegistry: SavedStateRegistry get() = savedStateController.savedStateRegistry
 
     private lateinit var windowManager: WindowManager
     private var root: OverlayHost? = null
@@ -59,7 +71,8 @@ class RingOverlayService : Service() {
     override fun onCreate() {
         super.onCreate()
         windowManager = getSystemService(WindowManager::class.java)
-        startForeground(NOTIFICATION_ID, buildNotification())
+        savedStateController.performRestore(null)
+        lifecycleRegistry.currentState = Lifecycle.State.CREATED
         // Warm the app list before anyone asks for it. Doing this on ring attach still
         // meant the first summon paid the full decode cost with the drawer visible.
         warm.launch { runCatching { loadLaunchableApps(applicationContext) } }
@@ -102,6 +115,8 @@ class RingOverlayService : Service() {
             setBackgroundColor(android.graphics.Color.TRANSPARENT)
             addView(view)
         }
+        container.setViewTreeLifecycleOwner(this)
+        container.setViewTreeSavedStateRegistryOwner(this)
         root = container
         isShowing = true
 
@@ -123,6 +138,7 @@ class RingOverlayService : Service() {
         }
 
         try {
+            lifecycleRegistry.currentState = Lifecycle.State.RESUMED
             windowManager.addView(container, params)
             android.util.Log.i(TAG, "attach: addView ok")
             container.post {
@@ -137,6 +153,7 @@ class RingOverlayService : Service() {
         val view = root ?: return
         root = null
         isShowing = false
+        lifecycleRegistry.currentState = Lifecycle.State.CREATED
         // removeViewImmediate detaches synchronously and the framework cancels the touch
         // stream itself. Dispatching a synthetic ACTION_CANCEL by hand re-enters the
         // recogniser that is still on the stack, which deadlocks the main thread.
@@ -171,34 +188,12 @@ class RingOverlayService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    private fun buildNotification(): Notification {
-        val manager = getSystemService(NotificationManager::class.java)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            manager.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "Ring", NotificationManager.IMPORTANCE_MIN)
-            )
-        }
-        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Notification.Builder(this, CHANNEL_ID)
-        } else {
-            @Suppress("DEPRECATION") Notification.Builder(this)
-        }
-        return builder
-            .setContentTitle("Hydrangea")
-            .setContentText("Ring active")
-            .setSmallIcon(android.R.drawable.ic_menu_compass)
-            .setOngoing(true)
-            .build()
-    }
-
     companion object {
         @Volatile
         var isShowing: Boolean = false
             private set
 
         private const val TAG = "Hydrangea"
-        private const val CHANNEL_ID = "ring"
-        private const val NOTIFICATION_ID = 1
         private const val ACTION_HIDE = "rip.failed.hydrangea.HIDE"
         private const val ACTION_SUMMON = "rip.failed.hydrangea.SUMMON"
 
@@ -208,7 +203,7 @@ class RingOverlayService : Service() {
         private fun send(context: Context, action: String) {
             if (!android.provider.Settings.canDrawOverlays(context)) return
             val intent = Intent(context, RingOverlayService::class.java).setAction(action)
-            ContextCompat.startForegroundService(context, intent)
+            context.startService(intent)
         }
     }
 }
