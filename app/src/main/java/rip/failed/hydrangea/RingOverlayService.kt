@@ -40,6 +40,13 @@ class RingOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
     private lateinit var windowManager: WindowManager
     private var root: OverlayHost? = null
 
+    // Snapshot state the Compose side watches, so an external HIDE animates out.
+    private var dismissRequest: androidx.compose.runtime.MutableState<Boolean>? = null
+
+    // What to open once the exit animation has played. Set by openSettings so the overlay
+    // is not yanked out from under its own fade.
+    private var pendingLaunch: (() -> Unit)? = null
+
     private val warm = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     // The drawer's app list is cached process-wide, so an install or uninstall would stay
@@ -83,8 +90,15 @@ class RingOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
         when (intent?.action) {
             ACTION_SUMMON -> attach()
             ACTION_HIDE -> {
-                detach()
-                stopSelf()
+                // Ask Compose to play the exit. Calling detach() here would pull the view
+                // out mid-frame and, mid-gesture, deadlock the main thread.
+                val request = dismissRequest
+                if (request != null && root != null) {
+                    request.value = true
+                } else {
+                    detach()
+                    stopSelf()
+                }
             }
         }
         return START_NOT_STICKY
@@ -98,14 +112,14 @@ class RingOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
         if (!android.provider.Settings.canDrawOverlays(this)) return
 
         android.util.Log.i(TAG, "attach: canDraw=${android.provider.Settings.canDrawOverlays(this)}")
+        dismissRequest = androidx.compose.runtime.mutableStateOf(false)
         val view = ComposeView(this).apply {
             setBackgroundColor(android.graphics.Color.TRANSPARENT)
             setContent {
                 RingOverlay(
                     onDismiss = ::hideFromOverlay,
                     onSettings = ::openSettings,
-                    // Placeholder drawer lives inside the overlay for now.
-                    onDrawer = {},
+                    dismissRequest = dismissRequest!!,
                 )
             }
         }
@@ -152,6 +166,7 @@ class RingOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
     private fun detach() {
         val view = root ?: return
         root = null
+        dismissRequest = null
         isShowing = false
         lifecycleRegistry.currentState = Lifecycle.State.CREATED
         // removeViewImmediate detaches synchronously and the framework cancels the touch
@@ -163,20 +178,32 @@ class RingOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
     }
 
     /**
-     * Dismiss first, then open the app's own setup screen. A TYPE_APPLICATION_OVERLAY window
-     * keeps drawing on top otherwise, and the touchable scrim would swallow its taps.
+     * Same shape as a dock launch: the overlay plays its exit first, then the setup screen
+     * opens underneath. Detaching synchronously cut straight from a full ring to a hard
+     * swap, which is the inconsistency the dock path did not have.
      */
     private fun openSettings() {
-        detach()
-        val intent = android.content.Intent(this, MainActivity::class.java)
-            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { startActivity(intent) }
-            .onFailure { android.util.Log.e(TAG, "openSettings failed", it) }
+        pendingLaunch = {
+            val intent = android.content.Intent(this, MainActivity::class.java)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            runCatching { startActivity(intent) }
+                .onFailure { android.util.Log.e(TAG, "openSettings failed", it) }
+        }
+        val request = dismissRequest
+        if (request != null && root != null) request.value = true else runPending()
     }
 
-    // Dismissing the ring must NOT kill the bar — the bar is the way back in.
+    private fun runPending() {
+        val action = pendingLaunch ?: return
+        pendingLaunch = null
+        action()
+    }
+
+    // Terminal step of the animated exit, whichever path asked for it.
     private fun hideFromOverlay() {
         detach()
+        runPending()
+        stopSelf()
     }
 
     override fun onDestroy() {

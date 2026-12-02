@@ -14,22 +14,35 @@ data class Target(
 )
 
 /**
+ * How far a target sits in from the screen edges. A fraction of the smaller side, not a
+ * pixel count: 144px landed at a different size on every density.
+ */
+private const val TARGET_INSET = 0.20f
+
+private fun insetOf(size: IntSize) = size.min * TARGET_INSET
+
+/**
  * Settings gear, bottom-left. Inset from both edges so it clears rounded corners and the
  * gesture area.
  */
-fun settingsTarget(size: IntSize, insetPx: Float): Offset =
-    Offset(insetPx, size.height - insetPx)
+fun settingsTarget(size: IntSize): Offset {
+    val inset = insetOf(size)
+    return Offset(inset, size.height - inset)
+}
 
 val SettingsTarget = Target(
     id = "settings",
     label = "Settings",
-) { size -> settingsTarget(size, 144f) }
+) { size -> settingsTarget(size) }
 
 /** App drawer, bottom-right. Mirrors the settings gear across the screen. */
 val DrawerTarget = Target(
     id = "drawer",
     label = "Drawer",
-) { size -> Offset(size.width - 144f, size.height - 144f) }
+) { size ->
+    val inset = insetOf(size)
+    Offset(size.width - inset, size.height - inset)
+}
 
 fun hitTest(ringCenter: Offset, ringRadius: Float, targetCenter: Offset, targetRadius: Float): Boolean {
     val d = (ringCenter - targetCenter).getDistance()

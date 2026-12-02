@@ -12,9 +12,8 @@ class AssistActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (android.provider.Settings.canDrawOverlays(this)) {
-            // show() brings up the bar; the ring is summoned by tapping it. Launching the
-            // ring directly here would leave no way back once it is dismissed.
-            RingOverlayService.summonRing(this)
+            // Summon exactly once: a second start would deliver ACTION_SUMMON again and
+            // leave stopSelf() tearing down a service a later request still wanted.
             RingOverlayService.summonRing(this)
             finish()
         } else {

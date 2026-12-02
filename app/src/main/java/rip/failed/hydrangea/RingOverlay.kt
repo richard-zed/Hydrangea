@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.runtime.Composable
-import android.content.Intent
+import androidx.compose.runtime.State
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -56,16 +56,25 @@ import kotlin.math.hypot
 private val GradientA = Color(0xFF746CD9)
 private val GradientB = Color(0xFFF170C7)
 
-// Resting position: centred horizontally, shifted down 100 device pixels.
-private fun homeOf(size: IntSize, verticalBiasPx: Float) =
-    Offset(size.width / 2f, size.height * 0.62f + verticalBiasPx)
+// Resting position: centred horizontally, biased below centre. Fractions of the screen,
+// so it lands at the same place on any density.
+private const val HomeYFraction = 0.62f + 0.02f
+
+private fun homeOf(size: IntSize) =
+    Offset(size.width / 2f, size.height * HomeYFraction)
 
 private val RingRadius = 33.dp
 private val RingStroke = 8.dp
 private val TargetRadius = 13.dp
 
 @Composable
-fun RingOverlay(onDismiss: () -> Unit, onSettings: () -> Unit, onDrawer: () -> Unit) {
+fun RingOverlay(
+    onDismiss: () -> Unit,
+    onSettings: () -> Unit,
+    // Set from outside (a Tasker HIDE) to ask for the animated exit. The service cannot
+    // remove the view mid-gesture, so the request comes through composition instead.
+    dismissRequest: State<Boolean> = mutableStateOf(false),
+) {
     val context = LocalContext.current
     val isDark = isSystemInDarkTheme()
     // Scrim is dark regardless of system theme, so the palette follows the dark scheme.
@@ -78,13 +87,12 @@ fun RingOverlay(onDismiss: () -> Unit, onSettings: () -> Unit, onDrawer: () -> U
     val surfaceColor = scheme.surface
     // Two-stop sweep. A at 0.0, B at 1.0: the wrap at the seam is a hard cut from B
     // back to A, which is accepted deliberately.
-    val accentStops = listOf(GradientA, GradientB)
+    val accentStops = remember { arrayOf(0f to GradientA, 1f to GradientB) }
 
     val density = LocalDensity.current
     val radiusPx = with(density) { RingRadius.toPx() }
     val strokePx = with(density) { RingStroke.toPx() }
     val targetRadiusPx = with(density) { TargetRadius.toPx() }
-    val verticalBiasPx = 100f
 
     val center = remember { Animatable(Offset.Unspecified, Offset.VectorConverter) }
     val scale = remember { Animatable(1f) }
@@ -120,6 +128,19 @@ fun RingOverlay(onDismiss: () -> Unit, onSettings: () -> Unit, onDrawer: () -> U
                 launch { overlayAlpha.animateTo(0f, tween(180, easing = FastOutSlowInEasing)) }
             }
         }
+    }
+    // One exit path, and idempotent: the ring's own gesture, a drawer launch tap and an
+    // external request can all arrive, and only the first plays the animation.
+    var exiting by remember { mutableStateOf(false) }
+    suspend fun exit() {
+        if (exiting) return
+        exiting = true
+        playExit()
+        onDismiss()
+    }
+    // External hide request (Tasker HIDE).
+    LaunchedEffect(dismissRequest.value) {
+        if (dismissRequest.value) exit()
     }
     LaunchedEffect(Unit) {
         coroutineScope {
@@ -282,8 +303,7 @@ fun RingOverlay(onDismiss: () -> Unit, onSettings: () -> Unit, onDrawer: () -> U
         // launchPkg stays set: clearing it here made dockShown true again while
         // dockIntro was still high, so the dock flashed back for the exit fade.
         delay(120)
-        playExit()
-        onDismiss()
+        exit()
         // Cleared last: the ring rides hiddenSlot to stay seated through the exit fade.
         hiddenSlot = null
     }
@@ -298,7 +318,7 @@ fun RingOverlay(onDismiss: () -> Unit, onSettings: () -> Unit, onDrawer: () -> U
         Dock.save(context, next)
         heldFromDrawer = false
         heldPkg = pkg
-        holdPos = Dock.positions(homeOf(layoutSize, verticalBiasPx), radiusPx).getOrNull(slot)
+        holdPos = Dock.positions(homeOf(layoutSize), radiusPx).getOrNull(slot)
             ?: Offset.Unspecified
     }
 
@@ -313,7 +333,7 @@ fun RingOverlay(onDismiss: () -> Unit, onSettings: () -> Unit, onDrawer: () -> U
         dockHot = null
         holdPos = Offset.Unspecified
         if (pkg == null) return
-        val anchor = if (layoutSize != IntSize.Zero) homeOf(layoutSize, verticalBiasPx) else Offset.Unspecified
+        val anchor = if (layoutSize != IntSize.Zero) homeOf(layoutSize) else Offset.Unspecified
         val slot =
             if (p == Offset.Unspecified || anchor == Offset.Unspecified) null
             else Dock.hit(p, anchor, radiusPx)
@@ -348,7 +368,7 @@ fun RingOverlay(onDismiss: () -> Unit, onSettings: () -> Unit, onDrawer: () -> U
             .onSizeChanged { size ->
                 layoutSize = size
                 if (center.value == Offset.Unspecified && size.width > 0) {
-                    uiScope.launch { center.snapTo(homeOf(size, verticalBiasPx)) }
+                    uiScope.launch { center.snapTo(homeOf(size)) }
                 }
             }
             // Keyed on handedOff: once the handoff fires the modifier is torn down and
@@ -362,7 +382,7 @@ fun RingOverlay(onDismiss: () -> Unit, onSettings: () -> Unit, onDrawer: () -> U
             .pointerInput(radiusPx, layoutSize, handedOff) {
                 if (layoutSize == IntSize.Zero || handedOff) return@pointerInput
                 if (heldRef.value != null) return@pointerInput
-                val home = homeOf(layoutSize, verticalBiasPx)
+                val home = homeOf(layoutSize)
                 val gear = SettingsTarget.position(layoutSize)
                 val drawerPos = DrawerTarget.position(layoutSize)
 
@@ -421,10 +441,7 @@ fun RingOverlay(onDismiss: () -> Unit, onSettings: () -> Unit, onDrawer: () -> U
                     if (grab > radiusPx * scale.value * 1.6f) {
                         // Fade the whole overlay out first; onDismiss tears the window down,
                         // which would otherwise cut straight to nothing.
-                        uiScope.launch {
-                            playExit()
-                            onDismiss()
-                        }
+                        uiScope.launch { exit() }
                         return@awaitEachGesture
                     }
 
@@ -462,7 +479,7 @@ fun RingOverlay(onDismiss: () -> Unit, onSettings: () -> Unit, onDrawer: () -> U
                                 SettingsTarget.id
                             else -> null
                         }
-                        val anchorNow = homeOf(layoutSize, verticalBiasPx)
+                        val anchorNow = homeOf(layoutSize)
                         // Break the seat once the finger pulls well clear of the slot.
                         val cur = snappedTo
                         if (cur != null && (change.position - cur).getDistance() > radiusPx * 0.9f) {
@@ -556,7 +573,6 @@ fun RingOverlay(onDismiss: () -> Unit, onSettings: () -> Unit, onDrawer: () -> U
                                 launch {
                                     drawerSlide.animateTo(1f, tween(600, easing = FastOutSlowInEasing))
                                     targetReveal.animateTo(0f, tween(200))
-                                    onDrawer()
                                 }
                                 // Ring state is deliberately NOT restored here. Setting
                                 // drawerOpen only takes effect next frame, so a snapTo in
@@ -672,7 +688,7 @@ fun RingOverlay(onDismiss: () -> Unit, onSettings: () -> Unit, onDrawer: () -> U
         val landed = if (dragPos != Offset.Unspecified) dragPos else center.value
         val c =
             if (landed == Offset.Unspecified && layoutSize != IntSize.Zero)
-                homeOf(layoutSize, verticalBiasPx)
+                homeOf(layoutSize)
             else landed
         // Dock slots. Drawn whenever the ring is on screen, so filled ones are always
         // visible. Arms only appear while something is being dragged, to keep the
@@ -681,7 +697,7 @@ fun RingOverlay(onDismiss: () -> Unit, onSettings: () -> Unit, onDrawer: () -> U
         // put and the ring is dragged over them to activate one.
         // Both ring fading and a launch in flight suppress the dock: during a launch the
         // icon and ring travel to the centre and the slots must not linger behind them.
-        val anchor = if (layoutSize != IntSize.Zero) homeOf(layoutSize, verticalBiasPx) else Offset.Unspecified
+        val anchor = if (layoutSize != IntSize.Zero) homeOf(layoutSize) else Offset.Unspecified
         // Dock rides in after the ring: sharing one alpha would make them appear together.
         val dockAlpha = fade * dockIntro.value
         // NOT gated on ringVisible: an icon held out of the drawer has the sheet open,
@@ -730,10 +746,10 @@ fun RingOverlay(onDismiss: () -> Unit, onSettings: () -> Unit, onDrawer: () -> U
             val dx = (Math.cos(a) * reach).toFloat()
             val dy = (Math.sin(a) * reach).toFloat()
             drawCircle(
+                // accentStops is built once, not per frame: drawCircle re-runs on every
+                // animation frame of the sweep.
                 brush = Brush.linearGradient(
-                    *accentStops
-                        .mapIndexed { k, col -> (k / (accentStops.size - 1f)) to col }
-                        .toTypedArray(),
+                    *accentStops,
                     start = Offset(rc.x - dx, rc.y - dy),
                     end = Offset(rc.x + dx, rc.y + dy),
                 ),
@@ -840,18 +856,18 @@ fun RingOverlay(onDismiss: () -> Unit, onSettings: () -> Unit, onDrawer: () -> U
             },
             onHoldMove = { p ->
                 holdPos = p
-                val a = if (layoutSize != IntSize.Zero) homeOf(layoutSize, verticalBiasPx) else Offset.Unspecified
+                val a = if (layoutSize != IntSize.Zero) homeOf(layoutSize) else Offset.Unspecified
                 dockHot = if (a != Offset.Unspecified) Dock.hit(p, a, radiusPx) else null
             },
             onHoldRelease = { p -> handleDrop(p) },
-            onLaunched = onDismiss,
+            onLaunched = { uiScope.launch { exit() } },
             onClose = {
                 // A flick or an outside tap shuts the drawer itself and leaves the ring
                 // where it was; only the ring's own dismiss gesture ends the overlay.
                 uiScope.launch {
                     drawerSlide.animateTo(0f, tween(220, easing = FastOutSlowInEasing))
                     drawerOpen = false
-                    if (layoutSize != IntSize.Zero) center.snapTo(homeOf(layoutSize, verticalBiasPx))
+                    if (layoutSize != IntSize.Zero) center.snapTo(homeOf(layoutSize))
                     scale.snapTo(1f)
                 }
             },
