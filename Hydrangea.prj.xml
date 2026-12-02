@@ -2,7 +2,8 @@
 	<dmetric>1080.0,2400.0</dmetric>
 	<Profile sr="prof40" ve="2">
 		<cdate>1785809935008</cdate>
-		<edate>1796226912705</edate>
+		<clp>true</clp>
+		<edate>1796232151312</edate>
 		<flags>8</flags>
 		<id>40</id>
 		<mid0>16</mid0>
@@ -18,21 +19,21 @@
 		<name>Hydrangea</name>
 		<pids>40</pids>
 		<scenes>HomeBar</scenes>
-		<tids>16</tids>
+		<tids>33,17,16,42</tids>
 	</Project>
 	<Scene sr="sceneHomeBar">
 		<cdate>1786593307752</cdate>
-		<edate>1796227120143</edate>
+		<edate>1796232284041</edate>
 		<heightLand>-1</heightLand>
 		<heightPort>-1</heightPort>
-		<lj>H4sIAAAAAAAA/22RTWvDMAyG/8ow7JbDBt2hubUbJYeNwVbYFztotpKI2lZwnEJa8t8nh5Kty/DB0vtYr2z5qAJzVPlRxb5Blatbtp3zKlNkpuxa0poDHdhHsCtLlXfoY+KyYRC8xxBJCwwBfIV/sWNDJWFoVf4xtdqQtc90QDVkk7YGvasCd95IlWbLQcQonm0DIZkOn5nCvUQFeGNHx6Oqp1jcR3rWSFvSu7ESdCT2Z7CARm6+QTRf0lu6lqdwe+II+/73FZ86v4U2nYxpy9U9dF7XF0VvxreDdJI1ZMqDGx3Y4RrSGAyW0Nl4R21joX9gk/CjzE6yH3wSXoXdXF3O9DfRl8u5/kIm1sIW/9QUSFWdfmQxZ2vLeke+Ggfd4YyvPDlIY5MD78xODd+C3PD8NQIAAA==</lj>
+		<lj>H4sIAAAAAAAA/22RTWvDMAyG/8ow7JbDBt2hubUbJZcxWAv7YgfNVhMR2wqOU0hL/vvkULJ1GT5Ieh/rw/JJBeao8pOKfYMqV/dsO+dVpshM0a2EFQc6so9gV5ZK79DHxMVgEHzAEEkLDAF8iX+xY0N7wtCq/GNqtSFrt3RENWSTtgZdl4E7byRLs+UgYpSabQMhFR0+M4UH8Qrwxo4VT6qafKk+0otG2pKux0zQkdhfwOfO76CtpV1MJlfbzjn2V0VvxqfA7/EKaOSZG0TzJYNKzv7s7s4c4dBLJzlDpjy4UWSHa0hrMLiHzsYHahsL/SObhJ9kdxL94LPwKuzu5nqmv4m+XM71FzKxErb4J6dAKqv0I4s5W1vWNflyXHSHM77y5CCtTS68Mzs1fAPO0LlPNQIAAA==</lj>
 		<nme>HomeBar</nme>
 		<widthLand>-1</widthLand>
 		<widthPort>-1</widthPort>
 	</Scene>
 	<Task sr="task16">
 		<cdate>1786593973232</cdate>
-		<edate>1794425701013</edate>
+		<edate>1796232321189</edate>
 		<id>16</id>
 		<nme>HomeBar - Show</nme>
 		<pri>100</pri>
@@ -52,7 +53,7 @@
 					<net.dinglisch.android.tasker.RELEVANT_VARIABLES-type>[Ljava.lang.String;</net.dinglisch.android.tasker.RELEVANT_VARIABLES-type>
 				</Vals>
 			</Bundle>
-			<Str sr="arg1" ve="3">HomeBar2</Str>
+			<Str sr="arg1" ve="3">HomeBar</Str>
 			<Str sr="arg10" ve="3"/>
 			<Str sr="arg11" ve="3"/>
 			<Int sr="arg12" val="0"/>
@@ -68,6 +69,82 @@
 			<Str sr="arg7" ve="3"/>
 			<Int sr="arg8" val="1"/>
 			<Str sr="arg9" ve="3"/>
+		</Action>
+	</Task>
+	<Task sr="task17">
+		<cdate>1785379154623</cdate>
+		<edate>1796232317969</edate>
+		<id>17</id>
+		<nme>HomeBar - Dismiss</nme>
+		<pri>100</pri>
+		<showinnot>false</showinnot>
+		<Action sr="act0" ve="7">
+			<code>480</code>
+			<Str sr="arg0" ve="3">HomeBar</Str>
+		</Action>
+	</Task>
+	<Task sr="task33">
+		<cdate>1794350717618</cdate>
+		<edate>1796232266433</edate>
+		<id>33</id>
+		<nme>Summon Hydrangea</nme>
+		<pri>1000</pri>
+		<Action sr="act0" ve="7">
+			<code>20</code>
+			<on>false</on>
+			<App sr="arg0">
+				<appClass>rip.failed.hydrangea.AssistActivity</appClass>
+				<appPkg>rip.failed.hydrangea</appPkg>
+				<label>Hydrangea:AssistActivity</label>
+			</App>
+			<Str sr="arg1" ve="3"/>
+			<Int sr="arg2" val="0"/>
+			<Int sr="arg3" val="0"/>
+		</Action>
+		<Action sr="act1" ve="7">
+			<code>877</code>
+			<Str sr="arg0" ve="3">rip.failed.hydrangea.SUMMON</Str>
+			<Int sr="arg1" val="0"/>
+			<Str sr="arg2" ve="3"/>
+			<Str sr="arg3" ve="3"/>
+			<Str sr="arg4" ve="3"/>
+			<Str sr="arg5" ve="3"/>
+			<Str sr="arg6" ve="3"/>
+			<Str sr="arg7" ve="3">rip.failed.hydrangea</Str>
+			<Str sr="arg8" ve="3">rip.failed.hydrangea.RingOverlayService</Str>
+			<Int sr="arg9" val="2"/>
+		</Action>
+	</Task>
+	<Task sr="task42">
+		<cdate>1794350717618</cdate>
+		<edate>1796232236704</edate>
+		<id>42</id>
+		<nme>Hide Hydrangea</nme>
+		<pri>100</pri>
+		<Action sr="act0" ve="7">
+			<code>20</code>
+			<on>false</on>
+			<App sr="arg0">
+				<appClass>rip.failed.hydrangea.AssistActivity</appClass>
+				<appPkg>rip.failed.hydrangea</appPkg>
+				<label>Hydrangea:AssistActivity</label>
+			</App>
+			<Str sr="arg1" ve="3"/>
+			<Int sr="arg2" val="0"/>
+			<Int sr="arg3" val="0"/>
+		</Action>
+		<Action sr="act1" ve="7">
+			<code>877</code>
+			<Str sr="arg0" ve="3">rip.failed.hydrangea.HIDE</Str>
+			<Int sr="arg1" val="0"/>
+			<Str sr="arg2" ve="3"/>
+			<Str sr="arg3" ve="3"/>
+			<Str sr="arg4" ve="3"/>
+			<Str sr="arg5" ve="3"/>
+			<Str sr="arg6" ve="3"/>
+			<Str sr="arg7" ve="3">rip.failed.hydrangea</Str>
+			<Str sr="arg8" ve="3">rip.failed.hydrangea.RingOverlayService</Str>
+			<Int sr="arg9" val="2"/>
 		</Action>
 	</Task>
 </TaskerData>
