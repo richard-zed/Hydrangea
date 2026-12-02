@@ -199,11 +199,14 @@ class RingOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
         action()
     }
 
-    // Terminal step of the animated exit, whichever path asked for it.
+    /**
+     * Terminal step of the animated exit, whichever path asked for it. The service stays
+     * alive: tearing it down here meant every summon re-ran onCreate, re-registered the
+     * package receiver and re-warmed the app list with the ring already visible.
+     */
     private fun hideFromOverlay() {
         detach()
         runPending()
-        stopSelf()
     }
 
     override fun onDestroy() {
