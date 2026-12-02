@@ -230,13 +230,13 @@ fun RingOverlay(onDismiss: () -> Unit, onSettings: () -> Unit, onDrawer: () -> U
     // Slot -> centre -> swell -> hand off. Mirrors the drawer handoff in feel: the ring
     // collapses while the icon grows, then the icon itself shrinks away as the app opens.
     suspend fun launchFromDock(pkg: String) {
-        // Hold until the sweep puts the pink end at the top, which is 270deg: the brush
-        // runs A->B along the sweep vector, so B sits at the far end of it. Waiting for
-        // the nearest quarter instead landed on 0/90/180 just as often, leaving pink at
-        // the side or bottom. Computed from the current angle, not polled.
+        // Drive the sweep to pink-up rather than sleeping for a computed duration: the
+        // sleep assumed a fixed 1500ms/rev and drifted against the real clock, stopping
+        // short of the target. animateTo cancels the loop's in-flight revolution, lands
+        // exactly, then the loop resumes from there.
         if (ringIntro.value > 0f) {
             val toTarget = ((270f - sweep.value) % 360f + 360f) % 360f
-            delay((toTarget / 360f * 1500f).toLong())
+            sweep.animateTo(sweep.value + toTarget, tween(400, easing = LinearEasing))
         }
         launchPkg = pkg
         // Hide the source slot's icon, otherwise it is drawn twice: once staying in the
