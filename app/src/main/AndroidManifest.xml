@@ -39,7 +39,7 @@
 
         <service
             android:name=".RingOverlayService"
-            android:exported="false"
+            android:exported="true"
             android:theme="@style/Theme.Hydrangea.Overlay" />
 
 
