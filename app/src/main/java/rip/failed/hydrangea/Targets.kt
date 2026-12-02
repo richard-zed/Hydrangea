@@ -19,7 +19,7 @@ data class Target(
  */
 private const val TARGET_INSET = 0.20f
 
-private fun insetOf(size: IntSize) = size.min * TARGET_INSET
+private fun insetOf(size: IntSize) = minOf(size.width, size.height) * TARGET_INSET
 
 /**
  * Settings gear, bottom-left. Inset from both edges so it clears rounded corners and the
