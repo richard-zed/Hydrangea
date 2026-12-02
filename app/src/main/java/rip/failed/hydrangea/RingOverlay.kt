@@ -103,8 +103,9 @@ fun RingOverlay(onDismiss: () -> Unit, onSettings: () -> Unit, onDrawer: () -> U
     // Targets stay hidden until the ring is actually being dragged, so the resting ring is
     // clean and the icons read as options appearing once you commit to a gesture.
     val targetReveal = remember { Animatable(0f) }
-    // Whole-overlay fade, used when a scrim tap dismisses.
-    val overlayAlpha = remember { Animatable(1f) }
+    // Whole-overlay fade. Starts at 0 and ramps in with the intro; starting at 1 snapped
+    // the scrim on at full strength a frame before the ring began growing.
+    val overlayAlpha = remember { Animatable(0f) }
     // Opening choreography: the ring fades in first, the dock follows shortly after.
     val ringIntro = remember { Animatable(0f) }
     val dockIntro = remember { Animatable(0f) }
@@ -121,9 +122,14 @@ fun RingOverlay(onDismiss: () -> Unit, onSettings: () -> Unit, onDrawer: () -> U
         }
     }
     LaunchedEffect(Unit) {
-        ringIntro.animateTo(1f, tween(260, easing = FastOutSlowInEasing))
-        delay(40)
-        dockIntro.animateTo(1f, tween(520, easing = FastOutSlowInEasing))
+        coroutineScope {
+            // Longer and starting with the ring: the scrim is the slowest layer, so a
+            // short fade over a growing ring read as a hard cut.
+            launch { overlayAlpha.animateTo(1f, tween(340, easing = LinearOutSlowInEasing)) }
+            launch { ringIntro.animateTo(1f, tween(260, easing = FastOutSlowInEasing)) }
+            delay(40)
+            launch { dockIntro.animateTo(1f, tween(520, easing = FastOutSlowInEasing)) }
+        }
     }
     // Prefetch the app list while the ring is up, so opening the drawer does not pay
     // for every icon decode in one visible spike.

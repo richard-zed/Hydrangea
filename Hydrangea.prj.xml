@@ -1,0 +1,73 @@
+<TaskerData sr="" dvi="1" tv="6.7.6-beta">
+	<dmetric>1080.0,2400.0</dmetric>
+	<Profile sr="prof40" ve="2">
+		<cdate>1785809935008</cdate>
+		<edate>1796226912705</edate>
+		<flags>8</flags>
+		<id>40</id>
+		<mid0>16</mid0>
+		<nme>Monitor Start</nme>
+		<Event sr="con0" ve="2">
+			<code>307</code>
+			<pri>0</pri>
+		</Event>
+	</Profile>
+	<Project sr="proj0" ve="2">
+		<cdate>1796226975566</cdate>
+		<id>9df13904-1b8b-4f5c-bfc8-85e629c9e5f3</id>
+		<name>Hydrangea</name>
+		<pids>40</pids>
+		<scenes>HomeBar</scenes>
+		<tids>16</tids>
+	</Project>
+	<Scene sr="sceneHomeBar">
+		<cdate>1786593307752</cdate>
+		<edate>1796227120143</edate>
+		<heightLand>-1</heightLand>
+		<heightPort>-1</heightPort>
+		<lj>H4sIAAAAAAAA/22RTWvDMAyG/8ow7JbDBt2hubUbJYeNwVbYFztotpKI2lZwnEJa8t8nh5Kty/DB0vtYr2z5qAJzVPlRxb5Blatbtp3zKlNkpuxa0poDHdhHsCtLlXfoY+KyYRC8xxBJCwwBfIV/sWNDJWFoVf4xtdqQtc90QDVkk7YGvasCd95IlWbLQcQonm0DIZkOn5nCvUQFeGNHx6Oqp1jcR3rWSFvSu7ESdCT2Z7CARm6+QTRf0lu6lqdwe+II+/73FZ86v4U2nYxpy9U9dF7XF0VvxreDdJI1ZMqDGx3Y4RrSGAyW0Nl4R21joX9gk/CjzE6yH3wSXoXdXF3O9DfRl8u5/kIm1sIW/9QUSFWdfmQxZ2vLeke+Ggfd4YyvPDlIY5MD78xODd+C3PD8NQIAAA==</lj>
+		<nme>HomeBar</nme>
+		<widthLand>-1</widthLand>
+		<widthPort>-1</widthPort>
+	</Scene>
+	<Task sr="task16">
+		<cdate>1786593973232</cdate>
+		<edate>1794425701013</edate>
+		<id>16</id>
+		<nme>HomeBar - Show</nme>
+		<pri>100</pri>
+		<Action sr="act0" ve="7">
+			<code>30</code>
+			<Int sr="arg0" val="0"/>
+			<Int sr="arg1" val="10"/>
+			<Int sr="arg2" val="0"/>
+			<Int sr="arg3" val="0"/>
+			<Int sr="arg4" val="0"/>
+		</Action>
+		<Action sr="act1" ve="7">
+			<code>479</code>
+			<Bundle sr="arg0">
+				<Vals sr="val">
+					<net.dinglisch.android.tasker.RELEVANT_VARIABLES>&lt;StringArray sr=""/&gt;</net.dinglisch.android.tasker.RELEVANT_VARIABLES>
+					<net.dinglisch.android.tasker.RELEVANT_VARIABLES-type>[Ljava.lang.String;</net.dinglisch.android.tasker.RELEVANT_VARIABLES-type>
+				</Vals>
+			</Bundle>
+			<Str sr="arg1" ve="3">HomeBar2</Str>
+			<Str sr="arg10" ve="3"/>
+			<Str sr="arg11" ve="3"/>
+			<Int sr="arg12" val="0"/>
+			<Int sr="arg13" val="0"/>
+			<Int sr="arg14" val="0"/>
+			<Str sr="arg15" ve="3"/>
+			<Int sr="arg16" val="1"/>
+			<Str sr="arg2" ve="3">HomeBar</Str>
+			<Str sr="arg3" ve="3"/>
+			<Str sr="arg4" ve="3"/>
+			<Str sr="arg5" ve="3"/>
+			<Str sr="arg6" ve="3"/>
+			<Str sr="arg7" ve="3"/>
+			<Int sr="arg8" val="1"/>
+			<Str sr="arg9" ve="3"/>
+		</Action>
+	</Task>
+</TaskerData>
