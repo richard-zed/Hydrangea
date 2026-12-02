@@ -76,12 +76,9 @@ fun RingOverlay(onDismiss: () -> Unit, onSettings: () -> Unit, onDrawer: () -> U
     val ringColor = if (isDark) scheme.primary else scheme.inversePrimary
     // Panel uses the scheme's surface so it reads as part of the same theme.
     val surfaceColor = scheme.surface
-    // Rotating sweep built from the Material You accent roles. Repeated so the seam wraps.
-    val accentStops = listOf(
-        GradientA,
-        GradientB,
-        GradientA,
-    )
+    // Two-stop sweep. A at 0.0, B at 1.0: the wrap at the seam is a hard cut from B
+    // back to A, which is accepted deliberately.
+    val accentStops = listOf(GradientA, GradientB)
 
     val density = LocalDensity.current
     val radiusPx = with(density) { RingRadius.toPx() }
@@ -233,13 +230,13 @@ fun RingOverlay(onDismiss: () -> Unit, onSettings: () -> Unit, onDrawer: () -> U
     // Slot -> centre -> swell -> hand off. Mirrors the drawer handoff in feel: the ring
     // collapses while the icon grows, then the icon itself shrinks away as the app opens.
     suspend fun launchFromDock(pkg: String) {
-        // Hold until the sweep is on a quarter turn: the gradient reads as upright at
-        // 90/270 and flat at 0/180, so starting mid-rotation makes the collapse look like
-        // it lurched. Nearest quarter is computed rather than polled, since the sweep
-        // advances at exactly 360deg per 1500ms -- at most a 250ms wait.
+        // Hold until the sweep puts the pink end at the top, which is 270deg: the brush
+        // runs A->B along the sweep vector, so B sits at the far end of it. Waiting for
+        // the nearest quarter instead landed on 0/90/180 just as often, leaving pink at
+        // the side or bottom. Computed from the current angle, not polled.
         if (ringIntro.value > 0f) {
-            val off = ((sweep.value % 90f) + 90f) % 90f
-            delay((minOf(off, 90f - off) / 360f * 1500f).toLong())
+            val toTarget = ((270f - sweep.value) % 360f + 360f) % 360f
+            delay((toTarget / 360f * 1500f).toLong())
         }
         launchPkg = pkg
         // Hide the source slot's icon, otherwise it is drawn twice: once staying in the
