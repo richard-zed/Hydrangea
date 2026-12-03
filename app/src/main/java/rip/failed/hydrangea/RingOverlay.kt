@@ -253,6 +253,10 @@ fun RingOverlay(
     // Read inside pointerInput via .value: adding these to the pointerInput keys would
     // tear the gesture down the moment a slot is grabbed.
     val slotsRef = rememberUpdatedState(dockSlots)
+    // A hit on an EMPTY slot is not a lock: gating only the seat let the ring shrink onto
+    // empty slots because dockLock ramps off dockHot. Every assignment goes through this.
+    fun dockHitOf(p: Offset, anchor: Offset): Int? =
+        Dock.hit(p, anchor, radiusPx)?.takeIf { slotsRef.value.containsKey(it) }
     val heldRef = rememberUpdatedState(heldPkg)
 
     // Slot -> centre -> swell -> hand off. Mirrors the drawer handoff in feel: the ring
@@ -416,7 +420,7 @@ fun RingOverlay(
                             val ch = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
                             last = ch.position
                             holdPos = last
-                            dockHot = Dock.hit(last, home, radiusPx)
+                            dockHot = dockHitOf(last, home)
                             ch.consume()
                             if (!ch.pressed) break
                         }
@@ -490,7 +494,7 @@ fun RingOverlay(
                         // Test against the finger, not the seated ring, or the seat can never
                         // be re-acquired after breaking.
                         dockHot = if (layoutSize != IntSize.Zero && snappedTo == null)
-                            Dock.hit(change.position, anchorNow, radiusPx)
+                            dockHitOf(change.position, anchorNow)
                         else dockHot
                         if (dockHot != prevHot) {
                             uiScope.launch {
@@ -858,7 +862,7 @@ fun RingOverlay(
             onHoldMove = { p ->
                 holdPos = p
                 val a = if (layoutSize != IntSize.Zero) homeOf(layoutSize) else Offset.Unspecified
-                dockHot = if (a != Offset.Unspecified) Dock.hit(p, a, radiusPx) else null
+                dockHot = if (a != Offset.Unspecified) dockHitOf(p, a) else null
             },
             onHoldRelease = { p -> handleDrop(p) },
             onLaunched = { uiScope.launch { exit() } },
