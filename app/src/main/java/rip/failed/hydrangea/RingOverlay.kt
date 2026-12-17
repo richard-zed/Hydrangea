@@ -24,6 +24,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -33,6 +34,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.res.painterResource
 import android.graphics.Bitmap
@@ -48,6 +50,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
@@ -118,6 +121,27 @@ fun RingOverlay(
     // Opening choreography: the ring fades in first, the dock follows shortly after.
     val ringIntro = remember { Animatable(0f) }
     val dockIntro = remember { Animatable(0f) }
+    // Dock slots and their icons, loaded off the main thread: the prefs read plus one
+    // PackageManager query per slot was paid inside the first composition, and
+    // PackageManager serialises behind a global lock. Declared here because the intro
+    // effect gates on dockLoaded.
+    var dockSlots by remember { mutableStateOf(emptyMap<Int, String>()) }
+    var dockIcons by remember { mutableStateOf(emptyMap<Int, ImageBitmap>()) }
+    var dockLoaded by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        val slots = withContext(Dispatchers.IO) { Dock.load(context) }
+        dockSlots = slots
+        dockIcons = withContext(Dispatchers.IO) {
+            slots.mapValues { (_, pkg) ->
+                runCatching {
+                    context.packageManager.getApplicationIcon(pkg)
+                        .toCircleBitmap(96)
+                        .asImageBitmap()
+                }.getOrNull()
+            }.filterValues { it != null }.mapValues { it.value!! }
+        }
+        dockLoaded = true
+    }
     // Exit choreography mirrors the intro: dock leaves, then the ring, then the window.
     suspend fun playExit() {
         runCatching {
@@ -150,6 +174,9 @@ fun RingOverlay(
             launch { overlayAlpha.animateTo(1f, tween(340, easing = LinearOutSlowInEasing)) }
             launch { ringIntro.animateTo(1f, tween(260, easing = FastOutSlowInEasing)) }
             delay(40)
+            // Hold the dock until its slots and icons are in, else it animates up empty
+            // and pops once the load lands.
+            snapshotFlow { dockLoaded }.first { it }
             launch { dockIntro.animateTo(1f, tween(520, easing = FastOutSlowInEasing)) }
         }
     }
@@ -212,17 +239,6 @@ fun RingOverlay(
     val gearPainter = painterResource(R.drawable.ic_gear)
 
     val drawerPainter = painterResource(R.drawable.ic_apps)
-    // Dock slots, persisted. Filled slots are always drawn while the ring is visible.
-    var dockSlots by remember { mutableStateOf(Dock.load(context)) }
-    val dockIcons = remember(dockSlots) {
-        dockSlots.mapValues { (_, pkg) ->
-            runCatching {
-                context.packageManager.getApplicationIcon(pkg)
-                    .toCircleBitmap(96)
-                    .asImageBitmap()
-            }.getOrNull()
-        }
-    }
     // Icon currently held out of the drawer, drawn on this canvas so it can travel
     // anywhere on screen and land in a slot.
     var heldPkg by remember { mutableStateOf<String?>(null) }
@@ -320,6 +336,9 @@ fun RingOverlay(
         // Remove from its current slot immediately; dropping back on it re-adds it.
         val next = dockSlots - slot
         dockSlots = next
+        // Icons are no longer derived from dockSlots, so the freed slot's old icon has
+        // to be dropped or it would be redrawn under whatever lands there next.
+        dockIcons = dockIcons - slot
         Dock.save(context, next)
         heldFromDrawer = false
         heldPkg = pkg
@@ -346,7 +365,25 @@ fun RingOverlay(
             // Moving a slot to another slot clears the old one.
             val next = dockSlots.filterValues { it != pkg } + (slot to pkg)
             dockSlots = next
+            // drawSlot looks up by index alone, so an icon left on a vacated index would
+            // be drawn under whatever the next occupant is. Keep only the live indices.
+            dockIcons = dockIcons.filterKeys { next.containsKey(it) }
             Dock.save(context, next)
+            // Icons are no longer derived from dockSlots, so a newly seated package
+            // needs decoding here or it would never draw. Always re-decode: an icon
+            // left at this index by a previous occupant must not stand in for this one.
+            uiScope.launch {
+                val icon = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.packageManager.getApplicationIcon(pkg)
+                            .toCircleBitmap(96)
+                            .asImageBitmap()
+                    }.getOrNull()
+                }
+                if (icon != null && dockSlots[slot] == pkg) {
+                    dockIcons = dockIcons + (slot to icon)
+                }
+            }
             uiScope.launch {
                 drawerSlide.animateTo(0f, tween(220, easing = FastOutSlowInEasing))
                 drawerOpen = false
@@ -764,7 +801,13 @@ fun RingOverlay(
                 // radius 0 and the circle never actually vanishes. Launch uses its own
                 // scale, or the stroke thinned out while the ring was still travelling.
                 style = Stroke(
-                    width = if (launchPkg != null) strokePx * launchRingFade.value else strokePx * scale.value,
+                    // Seated band runs 1px thinner: the gradient area reads as heavier at
+                    // slot size than it does on the wide band. Radius is untouched.
+                    width = when {
+                        launchPkg != null -> strokePx * launchRingFade.value
+                        seatedPos != null -> (strokePx - 1.dp.toPx()).coerceAtLeast(1.dp.toPx())
+                        else -> strokePx * scale.value
+                    },
                 ),
                 alpha = fade * ringIntro.value,
             )
