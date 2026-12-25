@@ -14,8 +14,6 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.runtime.Composable
 import android.content.Intent
 import androidx.compose.runtime.State
@@ -82,10 +80,7 @@ fun RingOverlay(
     val context = LocalContext.current
     val isDark = isSystemInDarkTheme()
     // Scrim is dark regardless of system theme, so the palette follows the dark scheme.
-    val scheme =
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S)
-            dynamicDarkColorScheme(context)
-        else darkColorScheme()
+    val scheme = Scheme.dark(context)
     val ringColor = if (isDark) scheme.primary else scheme.inversePrimary
     // Panel uses the scheme's surface so it reads as part of the same theme.
     val surfaceColor = scheme.surface
