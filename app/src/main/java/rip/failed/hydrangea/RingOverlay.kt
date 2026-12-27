@@ -792,15 +792,10 @@ fun RingOverlay(
                 ),
                 radius = rr,
                 center = rc,
-                // Stroke scales with the ring, else a full-width band survives at
-                // radius 0 and the circle never actually vanishes. Launch uses its own
-                // scale, or the stroke thinned out while the ring was still travelling.
                 style = Stroke(
-                    // Seated band runs 1px thinner: the gradient area reads as heavier at
-                    // slot size than it does on the wide band. Radius is untouched.
                     width = when {
                         launchPkg != null -> strokePx * launchRingFade.value
-                        seatedPos != null -> (strokePx - 1.dp.toPx()).coerceAtLeast(1.dp.toPx())
+                        seatedPos != null -> (strokePx + 1.dp.toPx()).coerceAtLeast(1.dp.toPx())
                         else -> strokePx * scale.value
                     },
                 ),
